@@ -157,7 +157,7 @@ async function detail(id) {
             vod_pic: album.coverLarge || '暂无图片',
             vod_content: album.intro || '暂无简介',
             vod_remarks: `共${urls.length}集`,
-            vod_play_from: '恒轩',
+            vod_play_from: '喜马拉雅',
             vod_play_url: urls.join('#')
         };
         
