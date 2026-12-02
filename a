@@ -26,12 +26,6 @@
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/yingtan.py"
         },
         {
-            "key": "yttv_js",
-            "name": "影探T V",
-            "type": 3,
-            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/yttv.js"
-        },
-        {
             "key": "网盘聚合",
             "name": "网盘免扫",
             "type": 3,
@@ -96,10 +90,10 @@
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
         },
         {
-             "key": "xiaolu_py",
-             "name": "小鹿视频",
+             "key": "guazi_py",
+             "name": "瓜子视频",
              "type": 3,
-             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/xiaolu.py"
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/guazi.py"
         },
         {
              "key": "ddcj_cms",
