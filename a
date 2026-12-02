@@ -1,0 +1,303 @@
+{
+            "spider": "https://gh-proxy.org/raw.githubusercontent.com/goodcommunication/mydm/main/danmu-spider-native.jar",
+            "logo": "https://pic.nximg.cn/file/20250530/35182407_094206711109_2.jpg",
+            "notice": "❤️马叉虫收集整理🐸支持正版人人有责❤️",
+  "sites": [
+        {
+             "key": "小白弹幕",
+             "name": "豆瓣导航",
+             "type": 3,
+             "api": "csp_SecureDanmu", 
+             "searchable": 1, 
+             "ext": { 
+                "apiUrls": [
+                    "https://danmu.qianting168.com/456765847636987622146901|源1",
+                    "https://dandan.wenjian.de/wenjian|源2",
+                    "https://danmu.cynn.top/cynnsq|源3"
+                ],
+                "titleMappingsUrl": "https://gh-proxy.org/raw.githubusercontent.com/goodcommunication/mydm/main/yins.json",
+                "filter": "./lib/douban.json"
+             }
+        },
+        {
+             "key": "yingtan_py",
+             "name": "影探视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/yingtan.py"
+        },
+        {
+            "key": "网盘聚合",
+            "name": "网盘免扫",
+            "type": 3,
+            "api": "https://fastlink.cokey.xyz/f/W61jS8/wpwx.py",
+            "searchable": 1,
+            "quickSearch": 1,
+            "filterable": 1,
+            "changeable": 1,
+             "ext": {
+                "mode": "",
+                "uc_cookie": "",
+                "quark_cookie": "",
+                "fast": "1"
+             }
+        },
+        {
+             "key": "移动云盘",
+             "name": "移动免扫",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/ydyp.py"
+        },
+        {
+             "key": "sx4k_cms",
+             "name": "星影视频",
+             "type": 4,
+             "api": "http://8.134.205.252:39466/pz/sx4k.php/api.php/provide/vod/?ac=list"
+        },
+        {
+             "key": "miaokan_py",
+             "name": "秒看视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/miaokan.py"
+        },
+        {
+            "key": "juzi_py",
+            "name": "橘汁视频",
+            "type": 3,
+            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/juzi.py"
+        },
+        {
+            "key": "gulu_py",
+            "name": "咕噜视频",
+            "type": 3,
+            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/gulu.py"
+        },
+        {
+            "key": "mino_py",
+            "name": "米诺视频",
+            "type": 3,
+            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/mino.py"
+        },
+        {
+            "key": "hetun_py",
+            "name": "米诺视频",
+            "type": 3,
+            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hetun.py"
+        },
+        {
+             "key": "kanke_py",
+             "name": "看客视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
+        },
+        {
+             "key": "guazi_py",
+             "name": "瓜子视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/guazi.py"
+        },
+        {
+             "key": "ddcj_cms",
+             "name": "开心果解析",
+             "type": 4,
+             "api": "http://116.62.133.86:56688/%E9%87%87%E9%9B%86/cai.php?filter=true",
+             "searchable": 1,
+             "quickSearch": 1,
+             "filterable": 1
+        },
+        {
+             "key": "baipiao_js",
+             "name": "白嫖鸭聚合",
+             "playerType": "2",
+             "type": 3,
+             "jar": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/jar/fmjs.zip",
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/drpy2.min.js",
+             "ext": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/baipiao.js"
+        },
+        {
+             "key": "hanju_py",
+             "name": "韩小圈韩剧",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hanju.py"
+        },
+        {
+             "key": "mddcloud_py",
+             "name": "埋堆堆粤剧",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/mddcloud.py"
+        },
+        {
+             "key": "ghgdm_py",
+             "name": "共和国动漫",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/ghgdm.py"
+        },
+        {
+             "key": "lmmdm_py",
+             "name": "路漫漫动漫",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/lmmdm.py"
+        },
+        {
+             "key": "某音短剧",
+             "name": "某音短剧",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/dydj.py"
+        },
+        {
+             "key": "hgdj_py",
+             "name": "红果短剧",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hgdj.py"
+        },
+        {
+             "key": "kwmusic_py",
+             "name": "酷我音乐",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kwmusic.py"
+        },
+        {
+             "key":"qtfm_js",
+             "name":"蜻蜓广播",
+             "type":3,
+             "jar": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/jar/fmjs.zip",
+             "api":"https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/drpy2.min.js",
+              "ext":"https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/qtfm.js"
+        },
+        {
+             "key": "tangdou_py",
+             "name": "糖豆舞蹈",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/tangdou.py"
+        },
+        {
+             "key": "tingyou_py",
+             "name": "听友听书",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/tingyou.py"
+        },
+        {
+             "key": "体育聚合",
+             "name": "聚合球赛",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/体育聚合.js",
+             "style": {
+             "type": "rect"
+             },
+             "changeable": 1
+        },
+        {
+             "key": "蜘蛛体育",
+             "name": "蜘蛛球赛",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/js/蜘蛛体育.js",
+             "style": {
+             "type": "rect"
+             },
+             "changeable": 1
+        },
+        {
+             "key": "wllive_py",
+             "name": "网络Live",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/wllive.py"
+        },
+        {
+             "key": "bililive_py",
+             "name": "哔哩Live",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/bililive.py"
+        },
+        {
+             "key": "dylive_py",
+             "name": "抖音Live",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/dylive.py"
+        },
+        {
+             "key": "kglive",
+             "name": "酷狗Live",
+             "type": 4,
+             "api": "http://nm.4688888.xyz/vod/kg/kglive.php/provide/vod/",
+             "searchable": 1,
+             "changeable": 1
+        },
+        {
+             "key": "juese_py",
+             "name": "绝色🔞禁",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/juese.py",
+             "searchable": 1,
+             "changeable": 1
+        },
+        {
+             "key": "hddj_py",
+             "name": "黄豆🔞禁",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hddj.py",
+             "searchable": 1,
+             "changeable": 1
+        }
+  ],
+  "lives": [
+        {
+             "name": "国内源",
+             "url": "http://38.75.136.137:88/api/tvlist.php",
+             "playerType": 3,
+             "type": 0
+        },
+        {
+             "name": "國际源",
+             "url": "https://xsmt.ccwu.cc/xsmt/smt.php?",
+             "playerType": 2,
+             "type": 0,
+             "ua": "okhttp/3.15"
+        },
+        {
+            "name": " 蝴蝶源",
+            "type": 0,
+            "url": "https://lytvs.top/py/alive.m3u",
+            "ua": "okhttp/5.3.2"
+        },
+        {
+            "name": "岗奥台",
+            "type": 0,
+            "url": "https://hrtv.118138.xyz/tv_proxy.m3u",
+            "ua": "okhttp/5.3.2"
+        },
+        {
+            "name": "SMT源",
+            "url": "https://mpimg.cn/preview.php?hash=d6a5cdc279779baabd7380b35ebbcd02",
+            "playerType": 3,
+            "playerUserAgent": "qukan",
+            "type": 0,
+            "ua": "okhttp/3.15"
+        }
+  ],
+  "parses": [
+        {
+             "name": "咪妮",
+             "type": 1,
+             "url": "http://niubi.69mini.com/api?key=5826c5388ce47abc5919ef5474f075d1&url="
+        },
+        {
+            "name": "备用",
+            "type": 1,
+            "url": "http://jiexi.fc8001.top/leZNmbHdSceTrNsR.php?url="
+        },
+        {
+             "name": "牛马",
+             "type": 1,
+             "url": "https://nm.4688888.xyz/niuma.php?key=dfl&url="
+        },
+        {
+             "name": "千易",
+             "type": 1,
+             "url": "http://8.134.205.252:39466/ceshi/qianyi.php?key=rkd&url="
+        },
+        {
+             "name": "夏夜",
+             "type": 1,
+             "url": "https://183933.xyz/xiaye.php?url="
+        }
+  ]
+}
