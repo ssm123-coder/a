@@ -90,10 +90,10 @@
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
         },
         {
-             "key": "guazi_py",
-             "name": "瓜子视频",
+             "key": "xiaolu_py",
+             "name": "小鹿视频",
              "type": 3,
-             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/guazi.py"
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/xiaolu.py"
         },
         {
              "key": "ddcj_cms",
