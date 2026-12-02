@@ -2,8 +2,6 @@
 """
 橘汁（4K追剧接口，juziappcc.hzhcbkj.cn）默影视 / TVBox Python 源
 
-  {"name": "橘汁", "type": 3, "api": "./py/橘汁.py",
-   "searchable": 1, "quickSearch": 0, "filterable": 0, "ext": ""}
 """
 
 import base64
@@ -17,6 +15,17 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    import requests
+except Exception:
+    requests = None
+
+try:
+    from base.spider import Spider as BaseSpider
+except Exception:
+    class BaseSpider(object):
+        pass
+
 DEFAULT_HOST = "https://juziappcc.hzhcbkj.cn"
 
 HOST_FALLBACKS = [
@@ -26,6 +35,7 @@ HOST_FALLBACKS = [
     "https://juzhi777.app",
 ]
 
+# APP 内置常量
 SAFE_CODE = "ZU1DSFFWNENKMDYXVUQRN0ZJDUC4PQ=="
 SAFE_SECRET = "OC1A06E197EF10CF3F6058CA7A803B5E"
 RSA_N = ("a9f44938c0895002dc059ee05196c162a30dadafee1439c88678d29b63b9cbef"
@@ -69,6 +79,9 @@ def _t(value, default=""):
 
 def _token(length):
     return "".join(random.choice(ALNUM) for _ in range(length - 1)) + "="
+
+
+# ====================================================================== 纯 Python AES
 
 def _xtime(value):
     value <<= 1
@@ -138,6 +151,7 @@ def aes_b64(key, plain):
 
 
 def rsa_b64(data):
+    """RSA PKCS#1 v1.5 加密，返回 base64，对应 host.rsaEncrypt(nHex, e, data)。"""
     n = int(RSA_N, 16)
     k = (n.bit_length() + 7) // 8
     msg = data.encode("utf-8")
@@ -149,6 +163,9 @@ def rsa_b64(data):
     block = b"\x00\x02" + bytes(padding) + b"\x00" + msg
     cipher = pow(int.from_bytes(block, "big"), RSA_E, n)
     return base64.b64encode(cipher.to_bytes(k, "big")).decode("ascii")
+
+
+# ====================================================================== protobuf
 
 def _varint(value):
     out = bytearray()
@@ -173,6 +190,7 @@ def _f_int(no, value):
 
 
 def pb_fields(data):
+    """极简 protobuf 读取：只处理 varint / bytes / fixed32 / fixed64。"""
     out = {}
     pos = 0
     total = len(data)
@@ -236,6 +254,7 @@ def _int(fields, no, default=0):
 
 
 def _cover(seg):
+    """CoverImage：地址在字段 2，字段 1 可能为空；两个都试。"""
     if not seg:
         return ""
     fields = pb_fields(seg)
@@ -250,6 +269,9 @@ def _strip(text):
     out = (out.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
               .replace("&nbsp;", " ").replace("&amp;", "&"))
     return out.strip()
+
+
+# ====================================================================== 签名
 
 def _build_body(params, ts):
     kv = "&".join("%s=%s" % (key, params[key]) for key in params)
@@ -282,10 +304,23 @@ def _public_params(ts, r16):
     return json.dumps(params, ensure_ascii=False, separators=(",", ":"))
 
 
-class Spider(object):
+class Spider(BaseSpider):
     def __init__(self):
         self.host = DEFAULT_HOST
         self._ssl_ctx = None
+        self._session = None
+        if requests is not None:
+            try:
+                s = requests.Session()
+                s.trust_env = False
+                self._session = s
+            except Exception:
+                self._session = None
+
+    # ------------------------------------------------------------------ 基础
+
+    def getName(self):
+        return "橘汁"
 
     def init(self, extend=""):
         ext = _t(extend)
@@ -300,6 +335,24 @@ class Spider(object):
                 pass
         return None
 
+    def isVideoFormat(self, url):
+        return False
+
+    def manualVideoCheck(self):
+        return False
+
+    def localProxy(self, param):
+        return [200, "text/plain", ""]
+
+    def destroy(self):
+        sess = getattr(self, "_session", None)
+        if sess is not None:
+            try:
+                sess.close()
+            except Exception:
+                pass
+            self._session = None
+
     def _ctx(self):
         if self._ssl_ctx is None:
             try:
@@ -308,20 +361,30 @@ class Spider(object):
                 self._ssl_ctx = ssl._create_unverified_context()
         return self._ssl_ctx
 
-    def _post(self, base, path, params, body):
+    def _post(self, base, path, params, body, timeout=12):
         ts = int(time.time() * 1000)
         r16 = _token(16)
         query = urllib.parse.urlencode(params)
+        url = base + path + "?" + query
         headers = {
             "publicParams": _public_params(ts, r16),
             "Content-Type": "application/x-protobuf",
             "Accept": "application/x-protobuf",
             "User-Agent": "okhttp/3.12.1",
         }
-        req = urllib.request.Request(base + path + "?" + query, data=body,
-                                     headers=headers, method="POST")
+        if self._session is not None:
+            try:
+                resp = self._session.post(url, data=body, headers=headers, timeout=timeout)
+                return resp.status_code, resp.content
+            except Exception:
+                try:
+                    resp = self._session.post(url, data=body, headers=headers, timeout=timeout, verify=False)
+                    return resp.status_code, resp.content
+                except Exception:
+                    return 0, b""
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=25, context=self._ctx()) as resp:
+            with urllib.request.urlopen(req, timeout=timeout, context=self._ctx()) as resp:
                 return resp.getcode(), resp.read()
         except urllib.error.HTTPError as exc:
             try:
@@ -331,20 +394,27 @@ class Spider(object):
         except Exception:
             try:
                 ctx = ssl._create_unverified_context()
-                with urllib.request.urlopen(req, timeout=25, context=ctx) as resp:
+                with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
                     return resp.getcode(), resp.read()
             except urllib.error.HTTPError as exc:
                 return exc.code, b""
             except Exception:
                 return 0, b""
 
-    def _call(self, path, params, raw_params=None):
+    def _call(self, path, params, raw_params=None, deadline=None):
+        """params 同时进 body 与 query；raw_params 只用于 query（如 playUrl 编码差异）。"""
         ts = int(time.time() * 1000)
         body = _build_body(params, ts)
         query_params = raw_params if raw_params is not None else params
         hosts = [self.host] + [one for one in HOST_FALLBACKS if one != self.host]
         for base in hosts:
-            code, payload = self._post(base, path, query_params, body)
+            timeout = 12
+            if deadline is not None:
+                rem = deadline - time.monotonic()
+                if rem <= 0.2:
+                    break
+                timeout = min(12.0, max(1.5, rem))
+            code, payload = self._post(base, path, query_params, body, timeout=timeout)
             if code == 200 and payload:
                 self.host = base
                 return payload
@@ -366,8 +436,9 @@ class Spider(object):
             return {"error": _str(fields, 2) or ("请求失败(%s)" % code)}
         return {"data": _first(fields, 3) or b""}
 
-    def _api(self, path, params, kind):
-        payload = self._call(path, params)
+    def _api(self, path, params, kind, deadline=None):
+        """kind: list / detail / url。返回统一结构。"""
+        payload = self._call(path, params, deadline=deadline)
         result = self._unwrap(payload)
         if "error" in result:
             return result
@@ -378,6 +449,8 @@ class Spider(object):
             fields = pb_fields(data)
             return {"items": [pb_fields(seg) for seg in fields.get(1, [])]}
         return {"fields": pb_fields(data)}
+
+    # ------------------------------------------------------------------ 列表
 
     @staticmethod
     def _video(fields):
@@ -441,6 +514,10 @@ class Spider(object):
                 "pagecount": page + 1 if more else page,
                 "limit": len(items), "total": page * 20 if more else (page - 1) * 20 + len(items)}
 
+    def searchContentPage(self, key, quick, pg="1"):
+        return self.searchContent(key, quick, pg)
+
+    # ------------------------------------------------------------------ 详情
 
     def detailContent(self, ids):
         vid = ids[0] if isinstance(ids, (list, tuple)) else ids
@@ -507,10 +584,16 @@ class Spider(object):
         }
         return {"list": [item]}
 
+    # ------------------------------------------------------------------ 播放
+
     def playerContent(self, flag, id, vipFlags=None):
+        deadline = time.monotonic() + 12.0
         header = {"User-Agent": "okhttp/3.12.1"}
+        raw_id = _t(id)
+        if "$" in raw_id:
+            raw_id = raw_id.split("$", 1)[-1].strip()
         try:
-            payload = _b64d(_t(id))
+            payload = _b64d(raw_id)
         except Exception:
             return {"parse": 0, "url": "", "header": header}
         source = _t(payload.get("s"))
@@ -519,8 +602,7 @@ class Spider(object):
             return {"parse": 0, "url": "", "header": header}
 
         params = {"vodPlayFrom": source, "playUrl": urllib.parse.quote(path, safe="")}
-        raw = {"vodPlayFrom": source, "playUrl": path}
-        result = self._api("/api/proto/v5/videoUsableUrl", params, "url")
+        result = self._api("/api/proto/v5/videoUsableUrl", params, "url", deadline=deadline)
         if "error" in result:
             return {"parse": 0, "url": "", "header": header}
         fields = result.get("fields") or {}
