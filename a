@@ -72,12 +72,6 @@
             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/gulu.py"
         },
         {
-            "key": "mino_py",
-            "name": "米诺视频",
-            "type": 3,
-            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/mino.py"
-        },
-        {
             "key": "hetun_py",
             "name": "河豚视频",
             "type": 3,
@@ -286,9 +280,9 @@
              "url": "https://183933.xyz/xiaye.php?url="
         },
         {
-            "name": "恒轩",
+            "name": "白嫖鸭",
             "type": 1,
-            "url": "http://shybot.top/v2/video/jx/?shykey=4595a71a4e7712568edcfa43949236b42fcfcb04997788ebe7984d6da2c6a51c&url="
+            "url": "https://jx4k.fuyingapi.top/api/?key=f9ecd007748997c6a81a83c425e9448a&url="
         }
   ]
 }
