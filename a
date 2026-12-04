@@ -84,6 +84,12 @@
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
         },
         {
+             "key": "guazi_py",
+             "name": "瓜子视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/guazi.py"
+        },
+        {
              "key": "kxgcj_cms",
              "name": "开心果解析",
              "type": 4,
