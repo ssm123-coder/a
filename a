@@ -54,12 +54,6 @@
              "api": "http://8.134.205.252:39466/pz/sx4k.php/api.php/provide/vod/?ac=list"
         },
         {
-             "key": "kyjh_py",
-             "name": "酷影视频",
-             "type": 3,
-             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kyjh.py"
-        },
-        {
              "key": "miaokan_py",
              "name": "秒看视频",
              "type": 3,
