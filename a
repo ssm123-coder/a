@@ -20,6 +20,12 @@
              }
         },
         {
+             "key": "xyytjh_py",
+             "name": "小影聚合",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/xyytjh.py"
+        },
+        {
              "key": "sx4k_cms",
              "name": "星影视频",
              "type": 4,
