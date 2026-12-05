@@ -302,8 +302,8 @@ var rule = {
             playUrl = playUrl.split("$")[1];
         }
         // 平台专属解析: 腾讯/哔哩哔哩走4K解析, 爱奇艺/芒果走fc8001解析
-        let JX_4K = 'https://jx4k.fuyingapi.top/api/?key=f9ecd007748997c6a81a83c425e9448a&url=';
-        let JX_FC = 'http://jiexi.fc8001.top/leZNmbHdSceTrNsR.php?url=';
+        let JX_4K = 'https://jx.xiaofengtv.com/?4k&key=bhimnopvwDHJKUXYZ4&url=';
+        let JX_FC = 'https://jx.xiaofengtv.com/?4k&key=bhimnopvwDHJKUXYZ4&url=';
         let JX_HOSTS = [
             ['v.qq.com', JX_4K],
             ['bilibili.com', JX_4K],
