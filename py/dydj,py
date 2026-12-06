@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""某音短剧 TVBox 接口（终结者）"""
 
 import base64
 import json
@@ -19,7 +18,6 @@ except ImportError:
     BaseSpider = object
 
 
-# 固定 UA，避免随机切换触发风控
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
       'AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/130.0.0.0 Safari/537.36')
@@ -28,7 +26,7 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
 class Config:
     CACHE_TTL_SHORT = 300
     CACHE_TTL_LONG = 900
-    CACHE_TTL_PLAY = 600           # 缩短，直链带 expire
+    CACHE_TTL_PLAY = 600           
     CACHE_MAX_SIZE = 1000
     RETRY_TIMES = 2
     RETRY_DELAY = 1.5
@@ -39,7 +37,7 @@ class Config:
 
 
 def _log(msg):
-    """print 在电视盒子/TVBox 上比 logging 更可靠"""
+
     try:
         print('[某音短剧] %s' % msg)
     except Exception:
@@ -51,9 +49,7 @@ class Spider(BaseSpider):
     API = HOST + '/aweme/v1/web'
     COMMON = {'device_platform': 'webapp', 'aid': '6383',
               'channel': 'channel_pc_web'}
-    # 分类表。已剔除两类：
-    #  · 热榜(hot) —— 接口不支持翻页，第 2/3 页与第 1 页完全相同，且固定只有 7 条
-    #  · 榜单(1)   —— 去掉 content_type 参数后的默认流，和"推荐"返回同一批数据
+
     CATEGORIES = (
         ('推荐', 'recommend'),
         ('爱情', '1940'), ('剧情', '1957'), ('逆袭', '1944'),
@@ -80,7 +76,6 @@ class Spider(BaseSpider):
 
     def init(self, extend=''):
         self.session = requests.Session()
-        # 关键：不设置 Accept-Encoding: br，盒子环境多数没有 brotli 库
         self.session.headers.update({
             'User-Agent': UA,
             'Referer': self.HOST + '/series',
@@ -91,7 +86,7 @@ class Spider(BaseSpider):
         if ext.get('cookie'):
             self.session.headers['Cookie'] = str(ext['cookie'])
             _log('使用自定义 Cookie')
-        # ttwid 惰性注册，避免 init 阻塞
+
         _log('初始化完成')
 
     def getName(self):
@@ -129,7 +124,7 @@ class Spider(BaseSpider):
     def searchContent(self, key, quick, pg='1', sort_type=0, publish_time=0):
         page = self._int(pg, 1)
         if page > 1:
-            # 搜索接口只认第 1 页（offset 会被风控），翻页直接回空，别浪费请求
+
             return {'list': [], 'page': page, 'pagecount': page,
                     'limit': 20, 'total': 0}
         params = {
@@ -189,7 +184,7 @@ class Spider(BaseSpider):
             if payload:
                 play_items.append('%s$%s' % (ep, payload))
             else:
-                # 无地址也占位，避免集数错乱
+
                 play_items.append('%s$%s' % (ep, ''))
 
         _log('详情 %s: 共 %s 集，其中 %s 集有地址'
@@ -226,10 +221,10 @@ class Spider(BaseSpider):
             if str(pid).startswith('http'):
                 urls = [str(pid)]
 
-        # 取第一个 http 直链
+
         url = next((x for x in urls if str(x).startswith('http')), '')
 
-        # 没直链，用 uri 走官方播放接口兜底
+
         if not url and uris:
             uri = str(uris[0])
             url = ('https://aweme.snssdk.com/aweme/v1/play/'
@@ -239,14 +234,13 @@ class Spider(BaseSpider):
         if not url:
             url = str(pid)
 
-        # header 必须是 JSON 字符串。给 dict 时壳解析失败拿不到 Referer/UA，
-        # CDN 直接拒流，表现就是"点了没反应/黑屏"——这是本文件最大的坑。
+
         header = json.dumps({'User-Agent': UA, 'Referer': self.HOST + '/'},
                             ensure_ascii=False)
         return {
             'parse': 0,
             'url': url,
-            'playUrl': url,      # 有些壳只读 playUrl，两个都给
+            'playUrl': url,      
             'header': header,
             'jx': 0,
         }
@@ -392,8 +386,7 @@ class Spider(BaseSpider):
                         continue
                     try:
                         payload = response.json()
-                        # 抖音用 status_code 表达业务错误：2483=请先登录、8=风控
-                        # 这些 HTTP 也是 200，只判状态码会当成"成功但没有数据"
+
                         code = payload.get('status_code')
                         if code not in (None, 0):
                             last_error = '业务错误 %s: %s' % (
@@ -451,14 +444,12 @@ class Spider(BaseSpider):
                 webid_cookie = self.session.cookies.get('webid')
                 if webid_cookie:
                     self.webid = webid_cookie
-                # 注册接口会在不同 domain（.bytedance.com / .douyin.com）各下发一个
-                # ttwid，jar 里出现重名时 cookies.get() 直接抛 CookieConflictError。
-                # 这里逐个域取，只要任意一个存在就算注册成功。
+
                 self.protected_ready = self._has_ttwid()
                 _log('ttwid 注册%s'
                      % ('成功' if self.protected_ready else '失败'))
             except Exception as e:
-                # 注册失败不致命：接口本身不强制，后面照常请求
+
                 _log('ttwid 注册异常: %s' % e)
                 self.protected_ready = self._has_ttwid()
 
@@ -507,7 +498,7 @@ class Spider(BaseSpider):
         }
 
     def _play_payload(self, item):
-        """生成播放 payload：H.264 优先，附 uri 兜底"""
+
         video = item.get('video') or {}
         h264_urls, h265_urls, uris = [], [], []
 
@@ -522,7 +513,7 @@ class Spider(BaseSpider):
             urls = self._urls(addr)
             (h265_urls if is_265 else h264_urls).extend(urls)
 
-        # bit_rate 里按码率降序
+
         bit_rates = video.get('bit_rate') or []
         if isinstance(bit_rates, list):
             bit_rates = sorted(
@@ -537,17 +528,16 @@ class Spider(BaseSpider):
                 is_265 = ('265' in gear or 'h265' in gear or 'hevc' in gear)
                 collect(rate.get('play_addr'), is_265)
 
-        # 主 play_addr 一般是 H.264
+
         collect(video.get('play_addr'), False)
         collect(video.get('play_addr_h264'), False)
-        # 265 放最后
         collect(video.get('play_addr_265'), True)
 
         h264_unique = list(dict.fromkeys(x for x in h264_urls if x))
         h265_unique = list(dict.fromkeys(x for x in h265_urls if x))
         uri_unique = list(dict.fromkeys(x for x in uris if x))
 
-        # aweme_id 作为最终兜底（付费集常用）
+
         aweme_id = item.get('aweme_id')
         if aweme_id:
             uri_unique.append(str(aweme_id))
