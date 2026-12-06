@@ -20,6 +20,12 @@
              }
         },
         {
+             "key": "yingtan_py",
+             "name": "影探视频",
+             "type": 3,
+             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/yingtan.py"
+        },
+        {
              "key": "sx4k_cms",
              "name": "星影视频",
              "type": 4,
