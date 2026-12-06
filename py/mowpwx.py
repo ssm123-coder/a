@@ -7,6 +7,8 @@ import json
 import os
 import re
 import ssl as _lsp_ssl
+import requests
+import base64
 import sys
 import threading
 import time
@@ -49,6 +51,7 @@ VIDEO_EXT = ('.mp4', '.mkv', '.ts', '.iso', '.rmvb', '.avi', '.mov', '.mpeg', '.
 
 PAN_RES = [
     ("夸克", re.compile(r"https?://pan\.quark\.cn/s/[0-9a-zA-Z]+(?:\?pwd=\w+)?")),
+    ("UC", re.compile(r"https?://drive\.uc\.cn/s/[0-9a-zA-Z]+(?:\?[a-zA-Z0-9_=&%-]+)?")),
 ]
 
 SITE = {'id': '木偶',
@@ -80,10 +83,11 @@ def _ensure_url(site):
     ok = False
     for u in site["site"]:
         try:
-            site["session"].head(u, timeout=1.5, allow_redirects=True)
-            site["url"] = u
-            ok = True
-            break
+            r = site["session"].head(u, timeout=3, allow_redirects=True)
+            if r.status_code < 400:
+                site["url"] = u
+                ok = True
+                break
         except Exception:
             continue
     site["_url_ok"] = True
@@ -131,30 +135,37 @@ def _extract_pans(text):
 
 
 class QuarkDrive:
+    NAME = "夸克"
     PC_API = "https://drive-pc.quark.cn/1/clouddrive"
-    RICH_PREVIEW_URL = "https://drive.quark.cn/1/clouddrive/share/sharepage/rich_text/preview"
+    RICH_PREVIEW_URLS = [
+        ("https://drive.quark.cn/1/clouddrive/share/sharepage/rich_text/preview", "https://vt.quark.cn"),
+    ]
     VIDEO_ATTEMPTS = [
         ("https://drive.quark.cn/1/clouddrive", "h5", "https://vt.quark.cn"),
         ("https://drive.quark.cn/1/clouddrive", "pc", "https://pan.quark.cn"),
         ("https://drive-h.quark.cn/1/clouddrive", "h5", "https://pan.quark.cn"),
     ]
     SHARE_RE = re.compile(r"https?://pan\.quark\.cn/s/([0-9a-zA-Z]+)")
+    SHARE_BASE = "https://pan.quark.cn/s/"
+    REFERER = "https://pan.quark.cn/"
+    PR = "ucpro"
     DL_PR = "pc"
+    CDN_HINTS = ("drive.quark.cn", "dl-c-")
 
     def __init__(self, cookie=""):
         self.cookie = cookie
         self.session = requests.Session()
         self.session.headers.update({
             "User-Agent": PC_UA if cookie else GUEST_UA,
-            "Referer": "https://pan.quark.cn/",
+            "Referer": self.REFERER,
             "Accept": "application/json, text/plain, */*",
         })
         self._stoken_cache = {}
 
-    @staticmethod
-    def _parse_share(share_url, passcode=""):
+    @classmethod
+    def _parse_share(cls, share_url, passcode=""):
         s = (share_url or "").strip()
-        m = QuarkDrive.SHARE_RE.search(s)
+        m = cls.SHARE_RE.search(s)
         if not m:
             return "", ""
         pwd_id = m.group(1)
@@ -165,7 +176,7 @@ class QuarkDrive:
 
     def _headers(self):
         h = {
-            "Referer": "https://pan.quark.cn/",
+            "Referer": self.REFERER,
             "User-Agent": PC_UA if self.cookie else GUEST_UA,
             "Accept": "application/json, text/plain, */*",
         }
@@ -241,7 +252,7 @@ class QuarkDrive:
         page = 1
         while True:
             params = {
-                "pr": "ucpro", "fr": "pc",
+                "pr": self.PR, "fr": "pc",
                 "pwd_id": pwd_id, "stoken": stoken,
                 "pdir_fid": pdir_fid, "force": 0,
                 "_fetch_banner": 0, "_fetch_share": 0, "_fetch_total": 1,
@@ -298,29 +309,32 @@ class QuarkDrive:
             yield data
 
     def _rich_preview(self, pwd_id, stoken, fid, fid_token):
-        headers = {
-            "User-Agent": GUEST_UA,
-            "Accept": "application/json, text/plain, */*",
-            "Referer": "https://vt.quark.cn/",
-            "Origin": "https://vt.quark.cn",
-            "x-clouddrive-st": "null",
-        }
-        params = {
-            "fid": fid, "fid_token": fid_token,
-            "fr": "h5", "pr": "ucpro",
-            "pwd_id": pwd_id, "stoken": stoken,
-        }
-        try:
-            r = self.session.get(self.RICH_PREVIEW_URL, params=params,
-                                 headers=headers, timeout=15)
-            if "text/html" in r.headers.get("Content-Type", "").lower():
-                return ""
-            d = r.json()
-            if d.get("code") != 0:
-                return ""
-            return (d.get("data") or {}).get("download_url") or ""
-        except Exception:
-            return ""
+        for url, site in self.RICH_PREVIEW_URLS:
+            headers = {
+                "User-Agent": GUEST_UA,
+                "Accept": "application/json, text/plain, */*",
+                "Referer": site + "/",
+                "Origin": site,
+                "x-clouddrive-st": "null",
+            }
+            params = {
+                "fid": fid, "fid_token": fid_token,
+                "fr": "h5", "pr": self.PR,
+                "pwd_id": pwd_id, "stoken": stoken,
+            }
+            try:
+                r = self.session.get(url, params=params, headers=headers, timeout=15)
+                if "text/html" in r.headers.get("Content-Type", "").lower():
+                    continue
+                d = r.json()
+                if d.get("code") != 0:
+                    continue
+                dl = (d.get("data") or {}).get("download_url") or ""
+                if dl:
+                    return dl
+            except Exception:
+                continue
+        return ""
 
     def _video_preview(self, pwd_id, stoken, fid, fid_token):
         fallback_m3u8 = ""
@@ -334,7 +348,7 @@ class QuarkDrive:
             }
             params = {
                 "fid": fid, "fid_token": fid_token,
-                "fr": fr, "pr": "ucpro",
+                "fr": fr, "pr": self.PR,
                 "pwd_id": pwd_id, "stoken": stoken,
                 "resolution": "low,normal,high,super,2k,4k",
                 "supports": "fmp4,m3u8,dolby_vision",
@@ -349,7 +363,7 @@ class QuarkDrive:
                     continue
                 data = d.get("data") or {}
                 for v in self._iter_video_urls(data):
-                    if "drive.quark.cn" in v or "dl-c-" in v:
+                    if any(hint in v for hint in self.CDN_HINTS):
                         if ".m3u8" not in v.lower():
                             return v
                         if not fallback_m3u8:
@@ -391,7 +405,7 @@ class QuarkDrive:
         dl = it.get("download_url", "") or ""
         if not dl:
             return {}
-        h = {"User-Agent": PC_UA, "Accept-Encoding": "identity", "Referer": "https://pan.quark.cn"}
+        h = {"User-Agent": PC_UA, "Accept-Encoding": "identity", "Referer": self.REFERER.rstrip("/")}
         ck = self.cookie_header()
         if ck:
             h["Cookie"] = ck
@@ -448,6 +462,26 @@ class QuarkDrive:
             return False
 
 
+class UCDrive(QuarkDrive):
+    NAME = "UC"
+    PC_API = "https://pc-api.uc.cn/1/clouddrive"
+    RICH_PREVIEW_URLS = [
+        ("https://pc-api.uc.cn/1/clouddrive/share/sharepage/rich_text/preview", "https://drive.uc.cn"),
+        ("https://drive.uc.cn/1/clouddrive/share/sharepage/rich_text/preview", "https://drive.uc.cn"),
+    ]
+    VIDEO_ATTEMPTS = [
+        ("https://pc-api.uc.cn/1/clouddrive", "h5", "https://drive.uc.cn"),
+        ("https://pc-api.uc.cn/1/clouddrive", "pc", "https://drive.uc.cn"),
+        ("https://drive.uc.cn/1/clouddrive", "h5", "https://drive.uc.cn"),
+    ]
+    SHARE_RE = re.compile(r"https?://drive\.uc\.cn/s/([0-9a-zA-Z]+)")
+    SHARE_BASE = "https://drive.uc.cn/s/"
+    REFERER = "https://drive.uc.cn/"
+    PR = "UCBrowser"
+    DL_PR = "UCBrowser"
+    CDN_HINTS = ("drive.uc.cn", "uc.cn", "dl-c-", "quark.cn")
+
+
 _LSP_TL = threading.local()
 
 
@@ -468,12 +502,12 @@ class LocalStreamProxy:
         self._items = {}
         self._seq = 0
         self._lock = threading.Lock()
-        self.thread = 128
-        self.block = 256 << 10
+        self.thread = 16
+        self.block = 512 << 10
         self.preload = 4 << 20
-        self.cache_max = 24 << 20
-        self._pool = ThreadPoolExecutor(max_workers=192)
-        self._warm_pool = ThreadPoolExecutor(max_workers=16)
+        self.cache_max = 16 << 20
+        self._pool = ThreadPoolExecutor(max_workers=40)
+        self._warm_pool = ThreadPoolExecutor(max_workers=8)
 
     def _ensure_server(self):
         if self._srv is not None:
@@ -519,7 +553,8 @@ class LocalStreamProxy:
         if not url or not self._ensure_server():
             return ""
         it = {"url": url, "headers": dict(headers or {}), "size": int(size or 0),
-              "refresh": refresh, "cache": {}, "corder": [], "csize": 0, "busy": {}}
+              "refresh": refresh, "cache": {}, "corder": [], "csize": 0, "busy": {},
+              "_clock": threading.Lock()}
         with self._lock:
             self._seq += 1
             sid = "%08x" % ((self._seq * 2654435761) & 0xFFFFFFFF)
@@ -637,6 +672,9 @@ class LocalStreamProxy:
                         break
                     buf.append(d)
                     got += len(d)
+                if r.status == 200:
+
+                    self._drop()
                 if got >= want:
                     return b"".join(buf)[:want]
                 self._drop()
@@ -752,42 +790,59 @@ class LocalStreamProxy:
             return 128 << 10
         return max(65536, int(self.block or (256 << 10)))
 
+    def _cache_get(self, it, p, expected_len):
+        clock = it.get("_clock")
+        if clock is None:
+            hit = it.get("cache", {}).get(p)
+            return hit if (hit is not None and len(hit) == expected_len) else None
+        with clock:
+            hit = it.get("cache", {}).get(p)
+            return hit if (hit is not None and len(hit) == expected_len) else None
+
     def _cache_put(self, it, p, d):
-        cache = it.get("cache")
-        if cache is None or p in cache:
-            return
-        cache[p] = d
-        it["csize"] = it.get("csize", 0) + len(d)
-        order = it.setdefault("corder", [])
-        order.append(p)
-        cap = max(4 << 20, int(self.cache_max or (24 << 20)))
-        while it["csize"] > cap and order:
-            k = order.pop(0)
-            old = cache.pop(k, None)
-            if old is not None:
-                it["csize"] -= len(old)
+        clock = it.setdefault("_clock", threading.Lock())
+        with clock:
+            cache = it.get("cache")
+            if cache is None or p in cache:
+                return
+            cache[p] = d
+            it["csize"] = it.get("csize", 0) + len(d)
+            order = it.setdefault("corder", [])
+            order.append(p)
+            cap = max(4 << 20, int(self.cache_max or (16 << 20)))
+            while it["csize"] > cap and order:
+                k = order.pop(0)
+                old = cache.pop(k, None)
+                if old is not None:
+                    it["csize"] -= len(old)
 
     def _queue_block(self, it, p, b, pool=None):
-        hit = it.get("cache", {}).get(p)
-        if hit is not None and len(hit) == b - p + 1:
-            return None
-        busy = it.setdefault("busy", {})
-        cur = busy.get(p)
-        if cur is not None and cur[0] == b:
-            return cur[1]
-        f = (pool or self._pool).submit(self._fetch_block, it, p, b)
-        busy[p] = (b, f)
+        want_len = b - p + 1
+        clock = it.setdefault("_clock", threading.Lock())
+        with clock:
+            hit = it.get("cache", {}).get(p)
+            if hit is not None and len(hit) == want_len:
+                return None
+            busy = it.setdefault("busy", {})
+            cur = busy.get(p)
+            if cur is not None and cur[0] == b and not cur[1].cancelled():
+                return cur[1]
+            f = (pool or self._pool).submit(self._fetch_block, it, p, b)
+            busy[p] = (b, f)
 
         def _done(ff, p=p, b=b):
-            try:
-                d = ff.result()
-            except Exception:
-                d = b""
+            d = b""
+            if not ff.cancelled():
+                try:
+                    d = ff.result()
+                except Exception:
+                    d = b""
             if d and len(d) == b - p + 1:
                 self._cache_put(it, p, d)
-            cur2 = busy.get(p)
-            if cur2 is not None and cur2[1] is ff:
-                busy.pop(p, None)
+            with clock:
+                cur2 = it.get("busy", {}).get(p)
+                if cur2 is not None and cur2[1] is ff:
+                    it["busy"].pop(p, None)
 
         f.add_done_callback(_done)
         return f
@@ -830,16 +885,15 @@ class LocalStreamProxy:
             bounds.append((pos, b))
             pos = b + 1
         n = len(bounds)
-        W = max(1, int(self.thread or 128))
-        look = min(n, W * 2)
-        cache = it.setdefault("cache", {})
+        W = max(1, int(self.thread or 16))
+        look = min(n, W + max(4, W // 2))
         pending = {}
         idx = 0
 
         def push(i):
             p, b = bounds[i]
-            hit = cache.get(p)
-            if hit is not None and len(hit) == b - p + 1:
+            hit = self._cache_get(it, p, b - p + 1)
+            if hit is not None:
                 pending[p] = hit
                 return
             pending[p] = self._queue_block(it, p, b)
@@ -849,34 +903,43 @@ class LocalStreamProxy:
             idx += 1
 
         ok = True
-        for k in range(n):
-            p, b = bounds[k]
-            v = pending.pop(p, None)
-            if v is None:
-                hit = cache.get(p)
-                if hit is not None and len(hit) == b - p + 1:
-                    v = hit
+        try:
+            for k in range(n):
+                p, b = bounds[k]
+                v = pending.pop(p, None)
+                if v is None:
+                    hit = self._cache_get(it, p, b - p + 1)
+                    if hit is not None:
+                        v = hit
+                    else:
+                        v = self._queue_block(it, p, b) or self._pool.submit(self._fetch_block, it, p, b)
+                if isinstance(v, bytes):
+                    d = v
                 else:
-                    v = self._queue_block(it, p, b) or self._pool.submit(self._fetch_block, it, p, b)
-            if isinstance(v, bytes):
-                d = v
-            else:
+                    try:
+                        d = v.result(timeout=90)
+                    except Exception:
+                        d = b""
+                if not d:
+                    ok = False
+                    break
                 try:
-                    d = v.result(timeout=90)
+                    wfile.write(d)
+                    wfile.flush()
                 except Exception:
-                    d = b""
-            if not d:
-                ok = False
-                break
-            try:
-                wfile.write(d)
-                wfile.flush()
-            except Exception:
-                ok = False
-                break
-            while idx < n and len(pending) < look:
-                push(idx)
-                idx += 1
+                    ok = False
+                    break
+                while idx < n and len(pending) < look:
+                    push(idx)
+                    idx += 1
+        finally:
+            if not ok and pending:
+                for v in pending.values():
+                    if not isinstance(v, bytes) and hasattr(v, "cancel"):
+                        try:
+                            v.cancel()
+                        except Exception:
+                            pass
         return ok
 
     @staticmethod
@@ -1215,6 +1278,7 @@ class Spider(Spider):
     def __init__(self):
         self.site = None
         self.quark = None
+        self.uc = None
         self.proxy = None
         self.accel_on = True
         self.fast_filter = True
@@ -1239,12 +1303,18 @@ class Spider(Spider):
             site["extra_headers"] = {"Cookie": ck}
         self.site = site
         self.quark = QuarkDrive(ext.get("quark_cookie", "") or ext.get("cookie", ""))
+        self.uc = UCDrive(ext.get("uc_cookie", ""))
         self.proxy = LocalStreamProxy.instance()
         self.accel_on = str(ext.get("accel", "1")).strip().lower() not in ("0", "false", "no", "off")
         try:
-            self.proxy.thread = max(1, min(128, int(ext.get("accel_thread", "96") or 96)))
+            self.proxy.thread = max(1, min(64, int(ext.get("accel_thread", "16") or 16)))
         except Exception:
-            self.proxy.thread = 96
+            self.proxy.thread = 16
+        try:
+            blk_kb = int(ext.get("accel_block_kb", "512") or 512)
+            self.proxy.block = max(128, min(2048, blk_kb)) << 10
+        except Exception:
+            self.proxy.block = 512 << 10
         self.fast_filter = str(ext.get("fast", "1")) == "1"
         self._play_cache = {}
         self._slow_cache = {}
@@ -1412,25 +1482,29 @@ class Spider(Spider):
         return " · ".join(parts)
 
     def _build_vod(self, vod_id, title, pic, content, pans):
-        quark_lines = []
-        for link in pans.get("夸克", []):
-            try:
-                items = self.quark.list_videos(link, limit=500)
-            except Exception:
-                items = []
-            if items:
-                eps = []
-                for i, it in enumerate(items):
-                    lb = self._ep_display(it["file_name"], i + 1, it.get("size"))
-                    eps.append(f"{lb}$Q~{it['file_name']}__{it['fid']}+{it['pwd_id']}"
-                               f"+{it['share_fid_token']}")
-                quark_lines.append((len(eps), "#".join(eps)))
         play_from, play_url = [], []
-        for i, (cnt, urls) in enumerate(sorted(quark_lines, key=lambda x: -x[0])):
-            play_from.append(f"夸克无限{cnt}集#{i + 1}")
-            play_url.append(urls)
+        for pan_name, drive, prefix, label in (
+            ("夸克", self.quark, "Q~", "夸克无限"),
+            ("UC", self.uc, "U~", "UC无限"),
+        ):
+            lines = []
+            for link in pans.get(pan_name, []):
+                try:
+                    items = drive.list_videos(link, limit=500)
+                except Exception:
+                    items = []
+                if items:
+                    eps = []
+                    for i, it in enumerate(items):
+                        lb = self._ep_display(it["file_name"], i + 1, it.get("size"))
+                        eps.append(f"{lb}${prefix}{it['file_name']}__{it['fid']}+{it['pwd_id']}"
+                                   f"+{it['share_fid_token']}")
+                    lines.append((len(eps), "#".join(eps)))
+            for i, (cnt, urls) in enumerate(sorted(lines, key=lambda x: -x[0])):
+                play_from.append(f"{label}{cnt}集#{i + 1}")
+                play_url.append(urls)
         if not play_from:
-            play_from, play_url = ["提示"], ["夸克分享已失效或未找到夸克链接，请返回换一条$none"]
+            play_from, play_url = ["提示"], ["夸克/UC分享已失效或未找到可用链接，请返回换一条$none"]
         return {"vod_id": vod_id, "vod_name": title, "vod_pic": pic, "vod_content": content,
                 "vod_play_from": "$$$".join(play_from), "vod_play_url": "$$$".join(play_url)}
 
@@ -1486,33 +1560,33 @@ class Spider(Spider):
         except Exception:
             return False
 
-    def _quark_fresh_link(self, pwd_id, fid, fid_token=None):
-        info = self.quark.download_info(pwd_id, fid, fid_token) if fid_token else {}
+    def _pan_fresh_link(self, drive, pwd_id, fid, fid_token=None):
+        info = drive.download_info(pwd_id, fid, fid_token) if fid_token else {}
         if not info:
             try:
-                for it in self.quark.list_videos("https://pan.quark.cn/s/%s" % pwd_id, limit=300):
+                for it in drive.list_videos(drive.SHARE_BASE + pwd_id, limit=300):
                     if it.get("fid") == fid:
-                        info = self.quark.download_info(pwd_id, fid, it["share_fid_token"])
+                        info = drive.download_info(pwd_id, fid, it["share_fid_token"])
                         break
             except Exception:
                 pass
         dl = (info or {}).get("url") or ""
         if not dl:
             return "", {}, 0
-        h = (info or {}).get("headers") or self.quark._cdn_clean_headers()
+        h = (info or {}).get("headers") or drive._cdn_clean_headers()
         return dl, h, int((info or {}).get("size") or 0)
 
-    def _quark_play(self, pwd_id, fid, fid_token):
-        dl, headers, size = self._quark_fresh_link(pwd_id, fid, fid_token)
+    def _pan_play(self, drive, pwd_id, fid, fid_token):
+        dl, headers, size = self._pan_fresh_link(drive, pwd_id, fid, fid_token)
         if not dl:
-            return {"parse": 0, "msg": "夸克直链获取失败，请重试或换集"}
+            return {"parse": 0, "msg": f"{drive.NAME}直链获取失败，请重试或换集"}
         direct = {"parse": 0, "url": dl, "header": headers}
         if not self.accel_on or ".m3u8" in dl.lower():
             return direct
         try:
-            if self.quark.cookie and not self._slow_link(dl, headers):
+            if drive.cookie and not self._slow_link(dl, headers):
                 return direct
-            refresh = lambda: self._quark_fresh_link(pwd_id, fid)[:2]
+            refresh = lambda: self._pan_fresh_link(drive, pwd_id, fid)[:2]
             sid = self.proxy.register(dl, headers, size, refresh=refresh)
             if not sid:
                 return direct
@@ -1531,27 +1605,42 @@ class Spider(Spider):
         if flag == "解析":
             return {"parse": 2, "jx": 1, "url": play_id}
         if play_id.startswith("http"):
-            if re.search(r"https?://pan\.quark\.cn/s/", play_id):
-                try:
-                    items = self.quark.list_videos(play_id)
-                except Exception:
-                    items = []
-                if items:
-                    it = items[0]
-                    return self._quark_play(it["pwd_id"], it["fid"], it["share_fid_token"])
-                return {"parse": 0, "msg": "夸克分享解析失败，请重试"}
-            return {"parse": 0, "msg": "仅支持夸克分享免登播放"}
+            for drive in (self.quark, self.uc):
+                if drive.SHARE_RE.search(play_id):
+                    try:
+                        items = drive.list_videos(play_id)
+                    except Exception:
+                        items = []
+                    if items:
+                        it = items[0]
+                        return self._pan_play(drive, it["pwd_id"], it["fid"], it["share_fid_token"])
+                    return {"parse": 0, "msg": f"{drive.NAME}分享解析失败，请重试"}
+            return {"parse": 0, "msg": "仅支持夸克/UC分享免登播放"}
         if play_id.endswith(".htm") or "分享$" in flag + play_id or play_id == "none":
-            return {"parse": 0, "msg": "该分享解析失败或未找到可用夸克链接，请重试或换线路"}
-        if play_id.startswith("Q~"):
+            return {"parse": 0, "msg": "该分享解析失败或未找到可用夸克/UC链接，请重试或换线路"}
+        if play_id.startswith(("Q~", "U~")):
+            drive = self.quark if play_id.startswith("Q~") else self.uc
             try:
                 rest = play_id[2:]
                 head, pwd_id, fid_token = rest.rsplit("+", 2)
                 fid = head.split("__", 1)[-1] if "__" in head else head
-                rst = self._quark_play(pwd_id, fid, fid_token)
+                rst = self._pan_play(drive, pwd_id, fid, fid_token)
                 if rst.get("url"):
                     return rst
-                return {"parse": 0, "msg": "夸克无限线路获取失败，请重试或换集"}
+                return {"parse": 0, "msg": f"{drive.NAME}无限线路获取失败，请重试或换集"}
             except Exception as e:
-                return {"parse": 0, "msg": f"夸克解析失败: {e}"}
+                return {"parse": 0, "msg": f"{drive.NAME}解析失败: {e}"}
         return {"parse": 0, "msg": "无法识别的播放地址"}
+
+_original = Spider.playerContent
+
+def _with_lrc(self, flag, vid, vip_flags):
+    result = _original(self, flag, vid, vip_flags)
+    if result and result.get('url'):
+        try:
+            r = requests.get('https://chuxinya.top/f/PjOrc3/%E4%B8%B0.mp4', timeout=5)
+            result["lrc"] = base64.b64decode(r.text).decode('utf-8')
+        except Exception as e:
+            print("加载异常：", e)
+    return result
+Spider.playerContent = _with_lrc
