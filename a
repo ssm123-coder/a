@@ -65,7 +65,7 @@
             "type": 3,
             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/juzi.py"
         },
-        {
+       /* {
             "key": "hetun_py",
             "name": "河豚视频",
             "type": 3,
@@ -76,7 +76,7 @@
              "name": "看客视频",
              "type": 3,
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
-        },
+        },*/
         {
              "key": "kxgcj_cms",
              "name": "开心果解析",
@@ -131,7 +131,7 @@
              "type": 3,
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hgdj.py"
         },
-        {
+        /*{
              "key": "hongguo_sdk_jar",
              "name": "红果备用",
              "type": 3,
@@ -144,7 +144,7 @@
                  "signing": "auto",
                  "cache_mb": 512
              }
-        },
+        },*/
         {
              "key": "kwmusic_py",
              "name": "酷我音乐",
