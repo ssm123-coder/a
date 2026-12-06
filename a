@@ -123,8 +123,7 @@
              "key": "某音短剧",
              "name": "某音短剧",
              "type": 3,
-             //"api": "https://fastlink.cokey.xyz/f/p04VCj/dydj.py"
-             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/dydj.py"
+             "api": "https://fastlink.cokey.xyz/f/p04VCj/dydj.py"
         },
         {
              "key": "hgdj_py",
