@@ -33,7 +33,7 @@
         },
         {
             "key": "网盘聚合",
-            "name": "网盘免扫",
+            "name": "网盘搜索",
             "type": 3,
             "api": "https://fastlink.cokey.xyz/f/xxAacp/wpwx.py",
             "searchable": 1,
@@ -44,7 +44,7 @@
                 "mode": "",
                 "uc_cookie": "",
                 "quark_cookie": "",
-                "fast": "1"
+                "fast": "0"
              }
         },
         {
@@ -52,6 +52,55 @@
              "name": "移动免扫",
              "type": 3,
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/ydyp.py"
+        },
+
+        {
+             "key": "ddwpwx_py",
+             "name": "多多免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/ddwpwx.py"
+        },
+        {
+             "key": "exwpwx_py",
+             "name": "二小免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/exwpwx.py"
+        },
+        {
+             "key": "hbwpwx_py",
+             "name": "虎斑免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/hbwpwx.py"
+        },
+        {
+             "key": "hjwpwx_py",
+             "name": "花卷免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/hjwpwx.py"
+        },
+        {
+             "key": "kywpwx_py",
+             "name": "快映免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/kywpwx.py"
+        },
+        {
+             "key": "mowpwx_py",
+             "name": "木偶免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/mowpwx.py"
+        },
+        {
+             "key": "ogwpwx_py",
+             "name": "讴歌免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/ogwpwx.py"
+        },
+        {
+             "key": "wowpwx_py",
+             "name": "玩偶免登",
+             "type": 3,
+             "api": "https://gh-proxy.org/github.com/ssm123-coder/a/raw/main/py/wowpwx.py"
         },
         {
              "key": "miaokan_py",
@@ -65,18 +114,6 @@
             "type": 3,
             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/juzi.py"
         },
-       /* {
-            "key": "hetun_py",
-            "name": "河豚视频",
-            "type": 3,
-            "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hetun.py"
-        },
-        {
-             "key": "kanke_py",
-             "name": "看客视频",
-             "type": 3,
-             "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/kanke.py"
-        },*/
         {
              "key": "kxgcj_cms",
              "name": "开心果解析",
@@ -131,20 +168,6 @@
              "type": 3,
              "api": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/py/hgdj.py"
         },
-        /*{
-             "key": "hongguo_sdk_jar",
-             "name": "红果备用",
-             "type": 3,
-             "api": "csp_HongGuo",
-             "jar": "https://gh-proxy.org/raw.githubusercontent.com/ssm123-coder/a/main/jar/hongguo-sdk.jar",
-             "searchable": 1,
-             "quickSearch": 1,
-             "filterable": 1,
-             "ext": {
-                 "signing": "auto",
-                 "cache_mb": 512
-             }
-        },*/
         {
              "key": "kwmusic_py",
              "name": "酷我音乐",
