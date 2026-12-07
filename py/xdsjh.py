@@ -6234,20 +6234,20 @@ class Spider(_BaseSpider):
                 i = detail_html.find("__NUXT__")
                 if i >= 0:
                     nuxt = detail_html[i:]
-                    # 地区
+
                     a = re.search(r'area:"([^"]+)"', nuxt)
                     if a:
                         info["vod_area"] = a.group(1)
-                    # 年份（releaseTime）
+
                     rt = re.search(r'releaseTime:"(\d{4})', nuxt)
                     if rt:
                         info["vod_year"] = rt.group(1)
-                    # 类型：kind:"奇幻\u002F剧情"
+
                     kd = re.search(r'kind:"((?:[^"\\]|\\.)*)"', nuxt)
                     if kd:
                         types = kd.group(1).replace("\\u002F", "/").replace("\\/", "/")
                         info["type_name"] = types
-                    # 演员：从 |数字ID,名字,类型| 标签里提取中文人名（type=1 为主演）
+
                     actors = []
                     for m1 in re.finditer(r"\|(\d+),([^|,]{2,20}),(\d+)\|", nuxt):
                         name, tp = m1.group(2).strip(), m1.group(3)
@@ -6255,14 +6255,14 @@ class Spider(_BaseSpider):
                             actors.append(name)
                     if actors:
                         info["vod_actor"] = ",".join(actors[:12])
-                    # 简介：NUXT 里中文长句（20~300字，含中文，排除推广语/标题堆砌）
+
                     best = ""
                     for s in re.findall(r'"([^"\\]{20,300})"', nuxt):
                         if not re.search(r"[\u4e00-\u9fff]", s):
                             continue
                         if any(k in s for k in ("我在@", "芒果TV 看", "http", "\\u", "|", "\\\\")):
                             continue
-                        # 简介通常是最像剧情描述的中文段落（标点较多、无集数短语）
+
                         if "第" in s and "集" in s and len(s) < 40:
                             continue
                         if len(s) > len(best):
@@ -6271,7 +6271,7 @@ class Spider(_BaseSpider):
                         info["vod_content"] = best.replace("\\u002F", "/").replace('\\"', '"')
             except Exception:
                 pass
-            # JSON-LD 兜底：keywords 里常含演员名
+
             if not info.get("vod_actor"):
                 try:
                     m2 = re.search(r'application/ld\+json[^>]*>(\[.*?\])</script>', detail_html, 16)
@@ -6417,7 +6417,7 @@ class Spider(_BaseSpider):
             return info, []
         if not real_vid:
             return info, []
-        # 2) 剧集列表（mtop 网关）
+            
         params = {"biz": "new_detail_web2", "videoId": real_vid, "scene": "web_page",
                   "componentVersion": "3", "ip": "", "debug": 0, "utdid": YK_UTDID,
                   "userId": 0, "platform": "pc", "nextSession": "", "gray": 0,
@@ -6480,7 +6480,7 @@ class Spider(_BaseSpider):
             index = 0
         return jdata, index, extra
 
-    # ---------- 播放 ----------
+
     def playerContent(self, flag, id, vipFlags=None):
         result = {"parse": 0, "playUrl": "", "url": "", "header": {"User-Agent": ANDROID_UA}}
         raw = id[0] if isinstance(id, (list, tuple)) and id else id
@@ -6597,7 +6597,6 @@ def uuid_hex():
         return "%032x" % int(time.time() * 1000)
 
 
-# ---------------- 本机自测 ----------------
 if False:
     sp = Spider()
     sp.init("")
@@ -6624,7 +6623,6 @@ if False:
             print("播放: parse=%d | %s" % (p["parse"], (p["url"] or "")[:90]))
 
 
-# ---------------- 模块级转发 ----------------
 _sp = None
 
 
