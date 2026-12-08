@@ -1,13 +1,8 @@
 
-# =====================================================================
-# 【MarcoMovie/Skulpt 兼容层】
-# 说明：MarcoMovie 的独立 py 源走 Skulpt 宿主，不提供完整 CPython 标准库。
-# 这里只补足“加载必需 + 核心浏览/详情/播放必需”的最小实现；
-# 依赖 Crypto/RSA 的外挂线路在 Skulpt 下会安全降级，不影响主源加载。
-# =====================================================================
+
 import sys as _mm_sys
 
-# Skulpt re 模块缺部分标志位，补齐常用值
+
 try:
     import re as _mm_re
     if not hasattr(_mm_re, 'S'):
@@ -42,7 +37,6 @@ def _mm_put_module(name, mod):
         pass
 
 
-# Skulpt 没有 bytearray，这里补一个兼容的轻量实现
 class bytearray(list):
     def __init__(self, data=None):
         if data is None:
@@ -146,7 +140,7 @@ class _MM_MD5(object):
         pad += bytearray((56 - (len(data) + 1) % 64) % 64)
         pad += nbits.to_bytes(8, 'little')
         tmp = self.__class__(bytes(data) + bytes(pad))
-        # 注意：这里不能用 update 重算，直接复用当前寄存器
+
         return ''.join(x[2:] for x in map(
             lambda v: '0x%08x' % v,
             [self._A, self._B, self._C, self._D]))
@@ -464,7 +458,7 @@ except Exception:
         def urandom(n):
             return bytes(int(time.time() * 1000) % 256 for _ in range(int(n)))
     _mm_put_module('os', _MMOs)
-# MarcoMovie/Skulpt 兼容层插入点
+
 
 import hashlib
 import json
@@ -476,7 +470,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# requests 容错引入（OK影视内置环境优先用它，verify=False 绕过 CA 缺失）
+
 try:
     import requests as _requests
     try:
@@ -505,19 +499,19 @@ ANDROID_UA = ("Mozilla/5.0 (Linux; Android 11; M2012K11AC Build/RKQ1.211119.001)
 TIMEOUT = 12
 
 
-# 平台优先级（数字越小越靠前）
+
 PRIORITY = {"mgtv": 0, "bili": 1, "qq": 2, "iqiyi": 3, "youku": 4}
 
-# 播放页线路名称：按真实平台显示
+
 PLATFORM_NAME = {"qq": "腾讯官方", "mgtv": "芒果官方", "iqiyi": "爱奇艺官方",
                  "youku": "优酷官方", "bili": "哔哩官方"}
 
 
 def _play_from(pf):
-    """根据平台 ID 返回播放页要显示的线路名称。"""
+
     return PLATFORM_NAME.get(pf, "爱优腾芒哔")
 
-# 首页/分类聚合映射（优酷的频道用中文 type，见 YK_CHAN）
+
 CATE_MAP = {
     "recommend": [("qq", "movie"), ("qq", "tv"), ("qq", "variety"), ("mgtv", "2"), ("iqiyi", "1"), ("bili", "rank2"), ("youku", "电视剧")],
     "movie":     [("qq", "movie"), ("mgtv", "3"), ("iqiyi", "1"), ("iqiyi", "16"), ("bili", "2"), ("youku", "电影")],
@@ -595,26 +589,26 @@ def _md5(s):
 
 
 def _parse_sort_time(*values):
-    """从多个候选值里解析出时间戳（越大越新）。支持 2026-11-29 / 2026/11/06 09:33 / 2010年7月9日 / 纯年份。"""
+
     for v in values:
         s = str(v or "").strip()
         if not s:
             continue
-        # 中文日期：2010年7月9日
+
         m = re.search(r"(\d{4})年(\d{1,2})月(\d{1,2})日", s)
         if m:
             try:
                 return int(datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y%m%d"))
             except Exception:
                 pass
-        # 标准日期：2026-11-29 / 2026/11/06，可能带时分秒
+
         m = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
         if m:
             try:
                 return int(datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y%m%d"))
             except Exception:
                 pass
-        # 纯年份：2026
+
         if re.fullmatch(r"\d{4}", s):
             return int(s) * 10000
     return 0
@@ -647,7 +641,7 @@ def _urlopen(req, timeout):
 
 
 class Http(object):
-    """网络层：requests 优先(verify=False)，urllib 兜底。自动处理 gzip。"""
+
 
     def __init__(self):
         self._sess = None
@@ -760,7 +754,7 @@ def _norm_title(t):
     if not t:
         return ""
     t = re.sub(r"<[^>]+>", "", str(t))
-    # [^\w]+ 在 Skulpt regex 与 CPython(默认Unicode) 下行为一致，可安全移除空白/标点/下划线
+
     return re.sub(r"[^\w]+", "", t).lower()
 
 
@@ -774,8 +768,7 @@ def _abs(url, host="https:"):
 
 
 def _merge_results(results):
-    """按标题去重（优先级高的平台胜出），再按更新时间全局降序（最新在前），
-    无时间的平台赋予推定时间避免沉底，并打散避免同一平台连续霸屏。"""
+
     mp, order = {}, []
     for it in results:
         key = _norm_title(it.get("title"))
@@ -794,7 +787,7 @@ def _merge_results(results):
     def _pf(it):
         return str(it.get("url", "")).split("__")[0]
 
-    # 无时间条目（如优酷分类）赋予推定时间：取有时间条目中位数，逐条轻微递减，使其分散在中段
+
     timed = sorted([int(it.get("_sort") or 0) for it in deduped if it.get("_sort")])
     base = timed[len(timed) // 2] if timed else 20250101
     untimed_idx = 0
@@ -803,10 +796,10 @@ def _merge_results(results):
             it["_sort"] = base - untimed_idx * 100
             untimed_idx += 1
 
-    # 全局按更新时间降序：最新电影/剧集排最前，老片自然靠后
+
     pool = sorted(deduped, key=lambda x: int(x.get("_sort") or 0), reverse=True)
 
-    # 温和打散：同一平台最多连续 2 条，第 3 条与后面最近的不同平台条目交换
+
     out = []
     run_pf, run_cnt = "", 0
     while pool:
@@ -839,11 +832,8 @@ def _card(item):
 
 
 
-# ============================================================================
-# 【影探 8 家外挂 4K 线路】移植自影探终极版.py — 河豚/山楂/多多/4KAV/看剧/华谊/橘汁/小苹果
-#   按片名+年份去各家搜索同片，命中后把线路挂到详情页；播放走各家 @ 前缀 token 换直链。
-#   内容底座仍是爱优腾芒哔五平台，不变。
-# ============================================================================
+# 【 8 家外挂 4K 线路】 — 河豚/山楂/多多/4KAV/看剧/华谊/橘汁/小苹果
+
 import threading as _plug_threading
 import binascii as _plug_binascii
 import base64 as _plug_base64
@@ -868,7 +858,7 @@ except Exception:
 from http.cookiejar import Cookie as _plug_Cookie
 from concurrent.futures import ThreadPoolExecutor as _PlugPool
 
-# 影探外挂块依赖的顶层名映射
+# 小影外挂块依赖的顶层名映射
 AES = _PLUG_AES
 unpad = _plug_unpad
 requests = _plug_requests2
@@ -924,7 +914,7 @@ def object_of(value):
 
 
 def norm_key(value):
-    """关键词归一化：全角转半角 → 转小写 → 去空白与标点。"""
+
     s = text(value)
     if not s:
         return ''
@@ -958,7 +948,7 @@ def _gl_core(value):
 
 
 def _gl_tier(query, cand):
-    """0 = 同名；1 = 一方包含另一方；9 = 不是。"""
+
     q, c = _gl_core(query), _gl_core(cand)
     if not q or not c:
         return 9
@@ -969,9 +959,8 @@ def _gl_tier(query, cand):
     return 9
 
 
-# ============================================================================
-# 【照搬影探终极版 · 线路改名 / 删除路线 / 排序】（与影探终极版.py 完全一致）
-# ============================================================================
+# 【 线路改名 / 删除路线 / 排序】
+
 LINE_RENAME = {
 
     '腾讯': '腾讯4K',    # 影探 CMS 详情直接给显示名"腾讯"
@@ -1002,7 +991,7 @@ LINE_RENAME = {
     'ZJ4K':'多多4K',
     '专享4K-Y':'看剧4K',
     '真蓝光4K':'苹果4K',
-    # —— 本源五平台原始线路名（腾讯视频/优酷视频/哔哩哔哩 等）对号入座 ——
+
     '腾讯视频': '腾讯4K',
     '优酷视频': '优酷2K',
     '哔哩哔哩': '哔哩4K',
@@ -1015,36 +1004,36 @@ LINE_DROP = (
 
 LINE_ORDER = (
     # ---- 第一梯队（实测 <1s 秒开）----
-    '山楂4K',              # 山楂挂载 | 实测 0.27s 成功6/6
-    '河豚4K',              # 河豚挂载 | 实测 0.32s 成功6/6
-    '小哔4K',              # 山楂挂载 | 实测 0.35s
-    '山楂腾讯',            # 山楂挂载 | 实测 0.35s 成功6/6
-    '山楂推荐',            # 山楂挂载 | 实测 0.38s 成功7/7 零失败
-    '腾讯4K',              # qq | 实测 0.53s 成功6/6（极影 VIP 授权解析）
-    '猎手尊享',            # 电影猎手挂载 | 实测 0.65s 成功3/3
-    '多多4K',              # 多多影视挂载 | 实测 0.70s 成功5/6（多多接口偶发限流）
-    '芒果4K',              # mgtv | 实测 0.94s
+    '山楂4K',              
+    '河豚4K',              
+    '小哔4K',              
+    '山楂腾讯',            
+    '山楂推荐',            
+    '腾讯4K',              
+    '猎手尊享',            
+    '多多4K',              
+    '芒果4K',              
     # ---- 第二梯队（实测 1~3s）----
-    '山楂芒果',            # 山楂挂载 | 实测 1.39s
-    '苹果4K',            # 小苹果挂载（初忆┃小苹果，spider.jar Xpg 协议）| 未实测
-    '猎手官方',            # 电影猎手挂载 | 实测 1.76s 成功6/6（取流1.4s较慢）
-    '猎手海外',            # 电影猎手挂载 | 未实测（同猎手家族，排官方后）
-    '移动4K',              # 4K(YD) | 实测 1.80s 成功7/7 零失败
-    '天翼4K',              # 4K(123) | 实测 1.85s 成功7/7 零失败
-    '哔哩4K',              # bilibili | 实测 2.00s
-    '百度4K',              # 4K(BD) | 实测 2.70s
-    '高码4K',              # GM | 未实测（云盘线）
-    '4KAV',                # 4k-av.com 挂载 | 未实测（站点直链）
-    '看剧4K',            # 看剧AI挂载 | 未实测
-    '华谊4K',              # 华谊挂载（源线路名「蓝光4K」）| 未实测
-    '橘汁4K',              # 橘汁视频挂载（源线路名「自建4K-3」）| 未实测
+    '山楂芒果',            
+    '苹果4K',            
+    '猎手官方',            
+    '猎手海外',            
+    '移动4K',              
+    '天翼4K',              
+    '哔哩4K',              
+    '百度4K',              
+    '高码4K',              
+    '4KAV',                
+    '看剧4K',            
+    '华谊4K',              
+    '橘汁4K',              
     # ---- 第三梯队（实测 3s+，建议靠后）----
-    '咕噜4K',              # 咕噜挂载 | 实测 3.46s 成功4/4
-    '爱奇艺2K',            # qiyi | 实测 4.29s（取流偶发连接中断）
-    '优酷2K',              # youku | 实测 7.03s 全场最慢
+    '咕噜4K',              
+    '爱奇艺2K',            
+    '优酷2K',              
 )
 _LINE_RANK = dict((n.lower(), i) for i, n in enumerate(LINE_ORDER))
-# 兜底映射：LINE_RENAME 改了名但 LINE_ORDER 没同步时，用原始线路名对号入座
+
 _LINE_RANK_RAW = {}
 for _raw, _disp in LINE_RENAME.items():
     if _disp.lower() in _LINE_RANK:
@@ -1052,7 +1041,7 @@ for _raw, _disp in LINE_RENAME.items():
 
 
 def _line_drop(name):
-    """线路名包含 LINE_DROP 任一关键字 → 该线路要删除（改名前后名字都查）。"""
+
     nm = str(name or '')
     try:
         for key in LINE_DROP:
@@ -1064,9 +1053,7 @@ def _line_drop(name):
 
 
 def _reorder_lines(vod):
-    """把 vod 的线路按 LINE_ORDER 排序并改名；未在表中的线路按原相对顺序排在最后。
-    Python 排序稳定，同排名（如两条未识别线）保持原有先后。
-    先按 LINE_DROP 删线路（腾出名额），再改名排序。"""
+
     froms = text(vod.get('vod_play_from')).split('$$$')
     urls = text(vod.get('vod_play_url')).split('$$$')
     if len(froms) != len(urls):
@@ -1085,7 +1072,7 @@ def _reorder_lines(vod):
             vod['vod_play_from'] = ''
             vod['vod_play_url'] = ''
             return
-        # 过滤后即使只剩 1 条也要写回（否则删线路不生效）
+
         vod['vod_play_from'] = '$$$'.join(froms)
         vod['vod_play_url'] = '$$$'.join(urls)
     if len(froms) <= 1:
@@ -1103,13 +1090,7 @@ def _reorder_lines(vod):
     vod['vod_play_url'] = '$$$'.join(p[1] for p in pairs)
 SPEED_SORT = False
 
-# 【追加块 · 河豚 蓝光4K 线路】（2026-11-29，从 河豚.py 移植）
-#   线路：蓝光4K（55App 变体协议：protobuf + AES/RSA 签名 + videoUsableUrl 换直链+下发播放头）
-#   域名：来自 qyg2.txt（{"domain": "http://43.241.18.119:18004"}），已内置；域名变了可用
-#         init(extend) 传 {"hetun_host": "http://新域名:端口"} 或 {"hetun_config": "https://.../qyg2.txt"} 覆盖
-#   详情页：按片名(+年份核对)在河豚找同一部片，命中"蓝光4K"开头线路就挂到该片，排咕噜·新咕噜4K 之后
-#   播放  ：河豚@ 开头的集数标识 → /api/proto/v5/videoUsableUrl 换直链（服务器下发播放头原样透传）
-# ====================================================================================================
+# 【河豚 蓝光4K 线路】
 import random as _ht_random
 import uuid as _ht_uuid
 import threading as _ht_threading
@@ -1121,15 +1102,15 @@ try:
 except Exception:
     _ht_RSA = _ht_PKCS1 = _ht_pad = None
 
-HT_CONFIG_URLS = []                       # 可选：qyg2.txt 类配置地址（返回 {"domain": "..."}）
-HT_HOST_DEFAULT = 'http://43.241.18.119:18004'   # ← qyg2.txt 下发的域名（2026-11-29 实测可用）
-HT_HOST_FIXED = ''                        # extend 传 hetun_host 时覆盖
-HT_COMMON_KEY = 'ed5fdsgucxumegqa'        # 设备信息 AES-CBC key(=iv)
+HT_CONFIG_URLS = []                       
+HT_HOST_DEFAULT = 'http://43.241.18.119:18004'   
+HT_HOST_FIXED = ''                        
+HT_COMMON_KEY = 'ed5fdsgucxumegqa'        
 HT_PUBKEY = ('MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCr8SzZhjYy+rsya1K09t8d2K50pWFoBkgUqMpKOiW+3IEVKd4eTdvg9'
              'RSOjQ82kypL6R9BnsmrS1V8s4PVDwjQbUtYhTPPC9Hz16qY7rpD6m0d2vr09/UpWQ5uOy9PR0QTrsioveZ+DIe9jc3C+zB'
              'Cu/kZSY/R8stwJoiitki3gwIDAQAB')
-HT_SAFE_CODE = 'V04XQZNYRWN6T0JODZFIAG5CTZB3PT0='    # mSafeCode（业务参数 AES-ECB key）
-HT_DATA_IV = 'OC1A06E197EF10CF3F6058CA7A803B5E'      # sig2/sig3 AES-ECB key
+HT_SAFE_CODE = 'V04XQZNYRWN6T0JODZFIAG5CTZB3PT0='    
+HT_DATA_IV = 'OC1A06E197EF10CF3F6058CA7A803B5E'      
 HT_TOKEN = '河豚@'
 HT_TTL_OK = 600
 HT_TTL_MISS = 120
@@ -1138,7 +1119,7 @@ HT_TIMEOUT = 12
 HT_DEBUG = False
 
 _ht_lock = _ht_threading.Lock()
-_ht_tls = _ht_threading.local()          # 线程级标记：防 load_dynkey 递归打环
+_ht_tls = _ht_threading.local()          
 _ht_state = {'host': '', 'dynkey': '', 'ready': False}
 _ht_cache = {}
 _ht_pool = ThreadPoolExecutor(1)
@@ -1146,7 +1127,7 @@ _ht_pool = ThreadPoolExecutor(1)
 
 def _ht_say(*parts):
     if HT_DEBUG:
-        print('影探4K·河豚：%s' % ' '.join(str(p) for p in parts))
+        print('小影4K·河豚：%s' % ' '.join(str(p) for p in parts))
 
 
 def _ht_is_video(url):
@@ -1348,11 +1329,7 @@ def _ht_warm():
 
 
 def _ht_ready():
-    """惰性初始化：保证 host 就绪（预热线程没跑完时同步补齐）。动态密钥尽力加载。
 
-    注意递归防护：load_dynkey 内部走 _ht_post → _ht_ready，若密钥未加载成功
-    会无限递归（每层都真实发请求，直到爆栈，拖慢十几秒），这里用线程级标记断环。
-    """
     if not _ht_state['host']:
         _ht_resolve_host()
     if not _ht_state['dynkey'] and not getattr(_ht_tls, 'ht_loading', False):
@@ -1381,7 +1358,7 @@ def _ht_search(name):
 
 
 def _ht_detail_eps(mid):
-    """返回 [(线路显示名, [集数标识...])]，只保留蓝光4K开头的线路。"""
+
     raw = _ht_post('/api/proto/v5/drama/getDetail', _ht_secure_body({'id': str(mid)}))
     f = _ht_pb_parse(_ht_api_data(raw))
     groups = {}
@@ -1411,7 +1388,7 @@ def _ht_detail_eps(mid):
 
 
 def _htsz_tier(query, cand):
-    """在 _gl_tier 基础上多剥一个'剧场'（河豚把'剧场版'叫成'剧场'，如 斗破苍穹剧场双帝之战）。"""
+
     q, c = _gl_core(query), _gl_core(cand)
     for w in ('剧场',):
         q = q.replace(w, '')
@@ -1426,7 +1403,7 @@ def _htsz_tier(query, cand):
 
 
 def _htsz_queries(name):
-    """搜索查询变体：全名搜不到时（对方片库叫法不同，如'剧场版'差异）用去噪音词的核心名。"""
+
     qs, seen = [], set()
 
     def add(q):
@@ -1529,7 +1506,7 @@ def _ht_attach(vod):
 
 
 def _ht_play(token):
-    """河豚集数标识 → (播放地址, 播放头)。token 为 b64 json 或明文直链。"""
+
     if token.startswith('http') and _ht_is_video(token):
         return token, {}
     params = json.loads(base64.b64decode(token).decode('utf-8'))
@@ -1546,14 +1523,7 @@ def _ht_play(token):
 
 
 
-# 【追加块 · 山楂 5 条 4K 线路】（2026-11-29，从 山楂.py 移植，MiNO 协议）
-#   线路：蓝光4K【推荐】/ 小腾4K / 小芒4K / 小哔4K / 4K
-#   协议：ECDH(secp256r1) 握手 + HKDF 派生密钥 + HMAC-SHA256 签名 + AES-256-GCM 响应解密
-#         （纯 Python 实现，不依赖 pycryptodome）
-#   详情页：按片名(+年份核对)在山楂找同一部片，命中 5 条白名单线路就挂到该片
-#   播放  ：山楂@ 开头的集数标识 → /api/v1/vod/ticket 取票 → parse_api 换直链
-#   域名  ：内置 43.248.128.122:578，变了可用 init(extend) 传 {"shanzha_host": "..."} 覆盖
-# ====================================================================================================
+# 【 山楂 5 条 4K 线路】
 import hashlib as _sz_hashlib
 import hmac as _sz_hmac
 import secrets as _sz_secrets
@@ -1569,7 +1539,7 @@ SZ_VERSION_CODE = '13'
 SZ_DEVICE_RISK = '5'
 SZ_VERIFY_SIGN = '9D3F7BAD0E160DD63437A1D3267AE87C426700E376D505809E1055BBA42C15E9'
 SZ_TOKEN = '山楂@'
-SZ_LINES = ('蓝光4k【推荐】', '小腾4k', '小芒4k', '小哔4k', '4k')   # 白名单（小写匹配）
+SZ_LINES = ('蓝光4k【推荐】', '小腾4k', '小芒4k', '小哔4k', '4k')   
 SZ_TTL_OK = 600
 SZ_TTL_MISS = 180
 SZ_TTL_RETRY = 150
@@ -1891,7 +1861,7 @@ def _sz_warm():
 
 
 def _sz_search(name):
-    """搜索（限流严格：缓存 300s，重排让片名命中的排前）。"""
+
     ent = _sz_search_cache.get(name)
     if ent and time.time() - ent[0] < 300:
         return ent[1]
@@ -1907,7 +1877,7 @@ def _sz_search(name):
 
 
 def _sz_detail_lines(mid):
-    """返回 [(线路名, [集数标识...])]，只保留 5 条白名单线路。集数标识 = code|tk:xxx"""
+
     j = _sz_api('/api/v1/video/detail', 'id=' + _sz_quote(str(mid), safe=''))
     info = ((j.get('data') or {}).get('vod_info')) or {}
     out = []
@@ -2029,7 +1999,7 @@ def _sz_b64json(s):
 
 
 def _sz_resolve(ticket):
-    """ticket → (真实地址, 解析接口兜底地址)"""
+
     data = (_sz_b64json(ticket.split('.')[0]) or {}).get('data') or {}
     url = (data.get('url') or '').strip()
     api = (data.get('parse_api') or '').strip()
@@ -2072,7 +2042,7 @@ def _sz_resolve(ticket):
 
 
 def _sz_play(token):
-    """山楂集数标识(tk:xxx) → {'parse','url','header'}"""
+
     ent = _sz_play_cache.get(token)
     if ent and time.time() - ent[0] < 600 and str(ent[1]).startswith('http'):
         return {'parse': 0, 'url': ent[1], 'header': {'User-Agent': SZ_UA}}
@@ -2095,23 +2065,16 @@ def _sz_play(token):
     return {'parse': 0, 'url': '', 'msg': '山楂4K线路取流失败，请切换其他线路播放'}
 
 
-# ----------------------------------------------------------------------------
-# 【山楂全集直链预热 + 会话保活】解决「山楂4K排第一却点播慢」
-#   排序依据是首集测速（快），但点播任意集时该集直链未缓存，要现走
-#   “握手→取票→解析”长链路（P-256 纯 Python 握手 CPU 开销最大）。
-#   这里在详情页后台把该片所有山楂集的直链提前取好写进 _sz_play_cache，
-#   点播直接命中缓存 → 秒开；会话保活则在 sid 快过期时后台重建，
-#   用户点播不会撞上握手。全程异步、限量，不阻塞详情页、不抢点播线程。
-# ----------------------------------------------------------------------------
-_sz_prewarm_pool = ThreadPoolExecutor(4)   # 预热专用池，与用户点播取流解耦
-_sz_prewarm_done = {}                       # vid -> 预热时间戳，避免重复预热同一部
-_SZ_PREWARM_TTL = 900                       # 15 分钟内不重复预热同一部
-_SZ_PREWARM_MAX = 160                       # 单片最多预热集数（防请求过多触发限流）
+# 【山楂全集直链预热 + 会话保活】
+_sz_prewarm_pool = ThreadPoolExecutor(4)   
+_sz_prewarm_done = {}                       
+_SZ_PREWARM_TTL = 900                       
+_SZ_PREWARM_MAX = 160                       
 _sz_keepalive_started = False
 
 
 def _sz_collect_tokens(vod):
-    """从 vod 播放串里收集全部山楂集 token（去重，顺序稳定）。"""
+
     urls = text(vod.get('vod_play_url') or '')
     tokens, seen = [], set()
     for line in urls.split('$$$'):
@@ -2130,8 +2093,7 @@ def _sz_collect_tokens(vod):
 
 
 def _sz_prewarm_all(vid, vod):
-    """后台预热该片所有山楂集直链：取票结果写进 _sz_play_cache，点播秒开。
-    完全异步（不阻塞调用方），限量 + 独立池，避免触发服务端限流。"""
+
     key = str(vid or '')
     now = time.time()
     with _sz_lock:
@@ -2143,7 +2105,7 @@ def _sz_prewarm_all(vid, vod):
     tokens = _sz_collect_tokens(vod)[:_SZ_PREWARM_MAX]
     if not tokens:
         return
-    # 先确保会话有效：握手只做一次，后续所有集共用（省掉每集重握手的 CPU 开销）
+
     try:
         _sz_ensure()
     except Exception:
@@ -2163,7 +2125,7 @@ def _sz_prewarm_all(vid, vod):
 
 
 def _sz_prewarm_async(vod):
-    """供详情页挂载流程调用：取 vid 后异步预热山楂全集直链。"""
+
     try:
         vid = str(vod.get('vod_id') or '')
         _sz_prewarm_all(vid, vod)
@@ -2172,7 +2134,7 @@ def _sz_prewarm_async(vod):
 
 
 def _sz_keepalive():
-    """后台守护：sid 快过期时主动重建，避免点播时撞上纯 Python P-256 握手。"""
+
     while True:
         time.sleep(120)
         try:
@@ -2198,7 +2160,7 @@ def _sz_start_keepalive():
         pass
 
 
-# ====================================================================================================
+# ==========================================
 
 
 def _htsz_extra_cfg(extend):
@@ -2213,29 +2175,14 @@ def _htsz_extra_cfg(extend):
     return {}
 
 
-# 【追加块 · 多多 ZJ4K 线路】（2026-11-29，从 duoduo.py(多多影视) 移植）
-#   线路：ZJ4K（多多影视 https://323433ssdfd.top 的自建线路 zijianm3u8，官方显示名 ZJ4K）
-#   协议：
-#     1) JSON 接口必须带两个固定签名头：X-Client / web-sign
-#     2) 播放地址加密：POST /api.php/web/decode/url 为 protobuf 接口
-#        请求字段: 1=token 2=线路from 3=毫秒时间戳 4=nonce(32位hex) 5=sign 6='com.web.player' 7=1
-#        签名算法（逆向自官方 wasm）:
-#          sign = SHA256("finger={finger}&id=com.web.player&nonce={nonce}"
-#                        "&sk={sk}&time={毫秒}&v=1").hexdigest().upper()
-#        响应字段: 1=code(1成功) 2=msg 3=解码后的直链
-#     3) token 形如 zijian_xxx（base64url，不含 @|$，可直接嵌入播放串）
-#   详情页：按片名(+年份核对)在多多搜索同一部片，命中后取 zijianm3u8 集数挂到该片
-#   播放  ：多多@ 开头的集数标识 → decode/url 解出真实直链
-#   域名/密钥：域名变了可用 init(extend) 传 {"duoduo_host": "..."} 覆盖；
-#              密钥变了改下面 DD_X_CLIENT / DD_WEB_SIGN / DD_SK / DD_FINGER 四个常量
-# ====================================================================================================
+# 【 多多 ZJ4K 线路】
 import hashlib as _dd_hashlib
 import secrets as _dd_secrets
 import threading as _dd_threading
 import urllib.parse as _dd_up
 
 DD_HOST_DEFAULT = 'https://323433ssdfd.top'
-DD_HOST = ''          # init(extend) 传 {"duoduo_host": "..."} 可覆盖
+DD_HOST = ''          
 DD_X_CLIENT = '8f3d2a1c7b6e5d4c9a0b1f2e3d4c5b6a'
 DD_WEB_SIGN = 'ddtvf65f3a83d6d9ad6f'
 DD_SK = 'WEB-50a8e9c84a1dc05669a692ded99a2dac46527229e607a7be15db88dbc59059d1'
@@ -2244,11 +2191,11 @@ DD_APP_ID = 'com.web.player'
 DD_UA = ('Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 '
          '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36')
 DD_TOKEN = '多多@'
-DD_LINE_NAME = 'ZJ4K'          # 线路显示名（要与 LINE_ORDER 表一致才能排序）
-DD_PLAY_FROM = 'zijianm3u8'    # 多多站内线路标识
-DD_TTL_OK = 3600.0             # 命中缓存 1 小时
-DD_TTL_MISS = 600.0            # 未命中缓存 10 分钟
-DD_TTL_RETRY = 120.0           # 网络失败 2 分钟后重试
+DD_LINE_NAME = 'ZJ4K'          
+DD_PLAY_FROM = 'zijianm3u8'    
+DD_TTL_OK = 3600.0             
+DD_TTL_MISS = 600.0            
+DD_TTL_RETRY = 120.0           
 
 _dd_sess = requests.Session()
 _dd_sess.headers.update({
@@ -2274,7 +2221,7 @@ def _dd_base():
 
 
 def _dd_get(path, params=None, timeout=12):
-    """多多 JSON 接口 GET（失败换 http/https 通道重试一轮）"""
+
     qs = ''
     if params:
         qs = '?' + '&'.join(
@@ -2323,7 +2270,7 @@ def _dd_pb_varint(num, v):
 
 
 def _dd_pb_parse(buf):
-    """通用 protobuf 解析：{字段号: ('varint', v) 或 ('bytes', bytes)}"""
+
     res = {}
     i, ln = 0, len(buf)
     while i < ln:
@@ -2357,7 +2304,7 @@ def _dd_pb_parse(buf):
 
 
 def _dd_decode(token, play_from=DD_PLAY_FROM, retry=2):
-    """多多 decode/url：集数 token → 真实直链。返回 (code, url, msg)"""
+
     if not token:
         return 0, None, 'empty token'
     last = ''
@@ -2400,7 +2347,7 @@ def _dd_search(q):
 
 
 def _dd_detail_line(vid):
-    """多多详情 → zijianm3u8(ZJ4K) 线路集数，形如 ['第1集$token', ...]"""
+
     j = _dd_get('/api.php/web/vod/get_detail', {'vod_id': vid})
     data = j.get('data') or []
     if not data:
@@ -2426,7 +2373,7 @@ def _dd_detail_line(vid):
 
 
 def _dd_lookup(name, year):
-    """按片名(+年份)在多多找同一部片的 ZJ4K 集数。返回 (state, [(线路名, eps)])"""
+
     cards = []
     for q in _htsz_queries(name):
         try:
@@ -2486,7 +2433,7 @@ def _dd_build(name, year):
 
 
 def _dd_attach(vod):
-    """把多多的 ZJ4K 线路挂到详情 vod 上（集数标识加 多多@ 前缀）"""
+
     name = text(vod.get('vod_name'))
     if not name:
         return
@@ -2514,7 +2461,7 @@ def _dd_attach(vod):
 
 
 def _dd_play(token):
-    """多多@ 集数标识 → 播放结果"""
+
     code, url, msg = _dd_decode(token, DD_PLAY_FROM)
     if code == 1 and url:
         return {'parse': 0, 'url': url, 'header': {'User-Agent': DD_UA}}
@@ -2524,11 +2471,7 @@ def _dd_play(token):
 
 
 
-# ============================================================================
-# 【4KAV 外挂线路】—— 移植自 4Kav.py（by @嗷呜），4k-av.com 站点直链播放
-#   播放码：4KAV@<站点相对路径>（如 4KAV@/tv/123.html）
-#   详情页挂载 → _kav_attach；点播 → _kav_play（详情阶段已缓存直链则免二次请求）
-# ============================================================================
+# 【4KAV 外挂线路】
 import urllib.parse as _kav_up
 
 KAV_TOKEN = '4KAV@'
@@ -2555,8 +2498,8 @@ _kav_sess = requests.Session()
 _kav_sess.headers.update(KAV_HDRS)
 _kav_cache = {}
 _kav_lock = threading.Lock()
-_kav_m3u8s = {}          # 集页面路径 -> 直链（详情阶段预热，LRU 100）
-_kav_order = []          # 直链缓存的 LRU 序
+_kav_m3u8s = {}          
+_kav_order = []          
 
 
 def _kav_say(tag, *rest):
@@ -2568,7 +2511,7 @@ def _kav_say(tag, *rest):
 
 
 def _kav_get(path, timeout=8):
-    """取站点页面 HTML；主域名失败自动换镜像。"""
+
     path = str(path or '').strip()
     if not path:
         return ''
@@ -2596,7 +2539,7 @@ _KAV_HREF_RE = re.compile(
 
 
 def _kav_norm_path(u):
-    """把链接统一为站内相对路径（去域名、去 /en 前缀）。"""
+
     u = str(u or '').strip()
     u = re.sub(r'^https?://(?:www\.)?4k-av\.com', '', u, flags=2)
     u = re.sub(r'^/en(?=/)', '', u, flags=2)
@@ -2604,7 +2547,7 @@ def _kav_norm_path(u):
 
 
 def _kav_clean(name):
-    """剥掉标题里的集数/季数后缀，得到剧名（站点一集一个页面，标题形如'剧名 第1季第1集'）。"""
+
     t = str(name or '')
     t = re.sub(r'\s*第\d+季第\d+集.*$', '', t)
     t = re.sub(r'\s*第\d+集.*$', '', t)
@@ -2615,7 +2558,7 @@ def _kav_clean(name):
 
 
 def _kav_ep_num(text_or_path):
-    """从标题或链接里提取集数序号；电影/正片返回 0。"""
+
     t = str(text_or_path or '').strip()
     if re.fullmatch(r'\d{1,3}', t):
         return int(t)
@@ -2628,9 +2571,7 @@ def _kav_ep_num(text_or_path):
 
 
 def _kav_items(html):
-    """搜索/分类页 HTML → 卡片列表。锚点是所有指向 /tv/ /movie/ 的链接（兼容绝对
-    URL 与 /en/ 前缀），标题优先取 a 的 title 属性（搜索页有中文标题），其次取
-    链接内文字，最后取附近 img 的 alt。"""
+
     out = []
     seen = set()
     for m in _KAV_HREF_RE.finditer(html):
@@ -2670,8 +2611,7 @@ def _kav_items(html):
 
 
 def _kav_search(q):
-    """站内搜索（源 /s?u= 参数）；搜不到时抓电影/剧集分类页本地过滤兜底（对应源 _local_search）。
-    兜底的两个分类页并行抓取（串行要累加五六秒，是详情页加载的大头）。"""
+
     html = _kav_get('/s?u=' + _kav_up.quote(str(q), safe=''))
     items = _kav_items(html) if html else []
     if items:
@@ -2709,8 +2649,7 @@ def _kav_cache_m3u8(path, url):
 
 
 def _kav_direct(html, base_url):
-    """页面 HTML → 视频直链。优先 #MainContent_videowindow 里的 source/video，
-    找不到时全页猎取 .m3u8 地址。"""
+
     win = re.search(r'id="MainContent_videowindow".{0,6000}', html, 16)
     seg = win.group(0) if win else html
     src = ''
@@ -2736,7 +2675,7 @@ def _kav_direct(html, base_url):
 
 
 def _kav_episode_page(path):
-    """取集页面直链（详情阶段已缓存的免请求）。"""
+
     hit = _kav_m3u8s.get(path)
     if hit:
         return hit
@@ -2750,16 +2689,12 @@ def _kav_episode_page(path):
 
 
 def _kav_detail(path):
-    """详情页 → [(集名, 集页面路径)]。
 
-    只解析 rtlist 选集块里第一个列表（到 </ul> 为止），并只保留能提取出集数
-    的条目 —— 否则"相关推荐"里的其他影片会被误当成集数。
-    当前详情页本身就是其中一集（源逻辑），若列表里缺它就按页码补回。"""
     path = _kav_norm_path(path)
     html = _kav_get(path)
     if not html:
         return []
-    # 详情页本身就是第一集，先把它的直链缓存起来（对应源 _remember_play_url）
+
     _kav_cache_m3u8(path, _kav_direct(
         html, KAV_HOSTS[0].rstrip('/') + '/' + str(path).lstrip('/')))
     cur_num = _kav_ep_num(path)
@@ -2768,7 +2703,7 @@ def _kav_detail(path):
         seg = html.split('rtlist', 1)[1]
         end = seg.find('</ul>')
         seg = seg[:end] if end >= 0 else seg[:20000]
-        # 逐条 li 解析：span=集名，a=集页面；首条是"当前集"通常没有 a 链接
+
         for li in re.finditer(r'<li[^>]*>(.*?)</li>', seg, 16):
             body = li.group(1)
             sm = re.search(r'<span[^>]*>([^<]+)</span>', body)
@@ -2782,10 +2717,10 @@ def _kav_detail(path):
                 if href.startswith('/'):
                     items[num] = href
             elif num == cur_num or cur_num == 0:
-                # 无链接条目 = 当前详情页自身（源逻辑：第一集用详情页本身）
+
                 items[num] = path
         if not items:
-            # 兜底：选集链接可能没有 span 标签，直接从 a 标签文字取集名
+
             for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', seg, 16):
                 href = _kav_norm_path(m.group(1).strip())
                 label = text(re.sub(r'<[^>]+>', ' ', m.group(2)))
@@ -2801,11 +2736,7 @@ def _kav_detail(path):
 
 
 def _kav_lookup(name, year):
-    """按片名(+年份)在 4KAV 找同片集数。返回 (state, [(线路名, eps)])
 
-    站点一集一个独立页面、搜索结果每条是一集（标题形如'剧名 第1季第1集'），
-    所以：标题剥掉集数后缀后再做片名匹配，命中的结果按集数分组直接建集串；
-    详情页 rtlist 若给出更多集则采用 rtlist。"""
     cards = []
     for q in _htsz_queries(name):
         try:
@@ -2846,7 +2777,7 @@ def _kav_lookup(name, year):
                   key=lambda kv: (-len(kv[1]['eps']), kv[1]['tier'], kv[0]))[0]
     eps_map = dict(best[1]['eps'])
     _kav_say('「%s」候选分组 %d，搜索命中 %d集' % (name, len(groups), len(eps_map)))
-    # 详情页 rtlist 兜底：与搜索结果按集数合并（选集区更全时补齐缺失集）
+
     try:
         det = _kav_detail(best[1]['eps'][min(best[1]['eps'])])
         for e in det:
@@ -2877,7 +2808,7 @@ def _kav_build(name, year):
 
 
 def _kav_attach(vod):
-    """把 4KAV 线路挂到详情 vod 上（集数标识加 4KAV@ 前缀）"""
+
     name = text(vod.get('vod_name'))
     if not name:
         return
@@ -2905,7 +2836,7 @@ def _kav_attach(vod):
 
 
 def _kav_play(token):
-    """播放 4KAV@ 集码：优先详情阶段缓存的直链，没有再取集页面，最后交壳子嗅探。"""
+
     path = _kav_norm_path(token)
     headers = {
         'origin': KAV_HOSTS[0],
@@ -2922,19 +2853,8 @@ def _kav_play(token):
 
 
 
-# ============================================================================
-# 【追加块 · 看剧AI 专享4K-Y / 华谊 蓝光4K / 橘汁视频 自建4K-3】（2026-11-30）
-#   三个外挂线路引擎，与河豚/山楂/多多/4KAV 同一套挂载-播放框架：
-#     · 看剧(kanju26.com)：HMAC 签名 REST，详情按片名找同片，
-#       挂 display_label 含「专享4K」的线路（如 专享4K-Y），播放走
-#       /v1/playback/resolve(+resolve-line 换票)。
-#     · 华谊：55App 协议（与河豚同族，公钥/密钥一致，仅设备指纹/域名不同），
-#       挂 source_cn 以「蓝光4K」开头的线路，显示名 华谊4K，播放走
-#       /api/proto/v5/videoUsableUrl。域名从 3 个下发地址自动发现。
-#     · 橘汁视频(gdsaj.hzhcbkj.cn)：同族变体（登录 token + publicParams 明文
-#       JSON + 单层 SAFECODE 加密），挂 src_cn 含「自建」的线路（自建4K-3），
-#       显示名 橘汁4K。
-# ============================================================================
+
+# 【看剧AI 专享4K-Y / 华谊 蓝光4K / 橘汁视频 自建4K-3】
 import hmac as _kj_hmac
 import hashlib as _kj_hashlib
 import os as _kj_os
@@ -2963,13 +2883,8 @@ KJ_TTL_MISS = 180
 KJ_TTL_RETRY = 150
 KJ_TIMEOUT = 12
 KJ_DEBUG = False
-# ★ 可播性守卫：看剧的「专享4K」线路部分内容需要站内登录（playback_user_session_required），
-#   本源已内置站内账号自动登录（KJ_LOGIN_ACCOUNT），登录后专享线路可正常换直链。
-#   True = 只挂能换出直链的片（推荐）；False = 无条件挂载（点开会提示换线）。
+
 KJ_STRICT_PLAYABLE = True
-# ---- 看剧站内账号自动登录 ----
-# POST /v1/users/password/login {account,password}，会话 Cookie(ai_movie_session) 有效期 1 年，
-# 由 SESSION 自动携带；这里 12 小时保底刷新，失败节流 5 分钟。
 KJ_LOGIN_ACCOUNT = 'qq6297014'
 KJ_LOGIN_PASSWORD = '12345678'
 KJ_LOGIN_TTL = 12 * 3600
@@ -2984,7 +2899,7 @@ _kj_pool = ThreadPoolExecutor(1)
 
 def _kj_say(*parts):
     if KJ_DEBUG:
-        print('影探4K·看剧：%s' % ' '.join(str(p) for p in parts))
+        print('小影4K·看剧：%s' % ' '.join(str(p) for p in parts))
 
 
 def _kj_text(value):
@@ -3029,7 +2944,7 @@ def _kj_open(method, path, params=None, body=None, timeout=20):
 
 
 def _kj_refresh_secret():
-    """签名被拒时从站点前端 bundle 重新提取签名密钥。"""
+
     if time.time() - _kj_state['refreshed_at'] < 60:
         return False
     _kj_state['refreshed_at'] = time.time()
@@ -3071,12 +2986,7 @@ def _kj_api(path, params=None, method='GET', body=None, timeout=20):
 
 
 def _kj_login(force=False):
-    """看剧站内自动登录：POST /v1/users/password/login。
 
-    专享4K 等线路换链要求站内登录态（playback_user_session_required），
-    登录一次即可解锁；会话 Cookie 存在 SESSION 中随后续请求自动携带。
-    force=True 用于换链失败后的重登（60 秒内刚登录过则跳过，说明不是登录态问题）。
-    """
     now = time.time()
     if not force:
         if _kj_state.get('login_at') and now - _kj_state['login_at'] < KJ_LOGIN_TTL:
@@ -3147,7 +3057,7 @@ def _kj_episodes(cid):
 
 
 def _kj_pick_lines(lines):
-    """筛选「专享4K」线路（display_label 如 专享4K-Y），按 site 顺序返回 [(label, line_id)]。"""
+
     picked, seen = [], set()
     for line in lines or []:
         if not isinstance(line, dict):
@@ -3164,7 +3074,7 @@ def _kj_pick_lines(lines):
 
 
 def _kj_detail(cid):
-    """返回 (集列表, [(label, line_id)])。"""
+
     eps = _kj_episodes(cid)
     if not eps:
         return [], []
@@ -3180,7 +3090,7 @@ def _kj_detail(cid):
 
 
 def _kj_line_playable(eps, lid):
-    """检查专享线路首集能否换出直链（已内置站内登录，登录后专享线可换直链）。"""
+
     if not eps:
         return False
     _kj_login()
@@ -3314,10 +3224,7 @@ def _kj_attach(vod):
 
 
 def _kj_play(code):
-    """看剧集码(b64 json: t=token, n=集数, l=线路id) → (播放地址, 播放头)。
 
-    专享4K 线路需站内登录才能换直链：先幂等登录，换链失败时强制重登再试一次。
-    """
     headers = {'User-Agent': KJ_UA}
     try:
         payload = _kj_b64d(code)
@@ -3366,7 +3273,7 @@ def _kj_play(code):
                         return got, headers
                 except Exception:
                     pass
-        # 换链失败：可能是登录态过期，强制重登后重试一次；不是登录问题则就此打住
+
         if attempt == 0 and not _kj_login(force=True):
             break
     return '', headers
@@ -3380,7 +3287,7 @@ HY_CONFIG_URLS = (
     'https://vip.123pan.cn/1851089669/oss/az4.txt',
 )
 HY_HOST_DEFAULT = 'http://43.240.158.154:18004'
-HY_PKG = 'com.lxf.sncgtzxyx'          # 华谊 APK 包名（设备指纹用）
+HY_PKG = 'com.lxf.sncgtzxyx'          
 HY_VNAME = '6.0.0.1'
 HY_APPNAME = '华谊'
 HY_TTL_OK = 600
@@ -3397,7 +3304,7 @@ _hy_pool = ThreadPoolExecutor(1)
 
 def _hy_say(*parts):
     if HY_DEBUG:
-        print('影探4K·华谊：%s' % ' '.join(str(p) for p in parts))
+        print('小影4K·华谊：%s' % ' '.join(str(p) for p in parts))
 
 
 def _hy_device():
@@ -3436,7 +3343,7 @@ def _hy_pub_headers():
 
 
 def _hy_raw_post(path, body):
-    """直发请求（不做 ready 检查，避免 load_dynkey→post→ready 递归打环）。"""
+
     if not _hy_state['host']:
         _hy_resolve_host()
     rsp = SESSION.post(_hy_state['host'] + path, data=body,
@@ -3523,7 +3430,7 @@ def _hy_search(name):
 
 
 def _hy_detail_eps(mid):
-    """返回 [(线路显示名, [集数标识...])]，只保留蓝光4K开头的线路。"""
+
     raw = _hy_post('/api/proto/v5/drama/getDetail', _ht_secure_body({'id': str(mid)}))
     f = _ht_pb_parse(_ht_first(_ht_pb_parse(raw), 3, b''))
     groups = {}
@@ -3636,7 +3543,7 @@ def _hy_attach(vod):
 
 
 def _hy_play(token):
-    """华谊集码 → (播放地址, 播放头)。token 为明文直链或 b64 json。"""
+
     if token.startswith('http') and _ht_is_video(token):
         return token, {}
     params = json.loads(base64.b64decode(token).decode('utf-8'))
@@ -3658,7 +3565,7 @@ JZ_UA = 'okhttp/3.12.1'
 JZ_PKG = 'com.exxammpea.a1'
 JZ_VC = '3026'
 JZ_VNAME = '3.0.2.6'
-JZ_SAFE = b'OC1A06E197EF10CF3F6058CA7A803B5E'      # sig2/sig3 AES-ECB key
+JZ_SAFE = b'OC1A06E197EF10CF3F6058CA7A803B5E'      
 JZ_PW_SAFE = b'11GK2we32144LO&hilUITB)FMd1khdaF'
 JZ_CERT_MD5 = '6457E81AF1F6D3BC229E33ED60F248A5'
 JZ_CERT_SHA1 = '8350E6AAEC7A4D8A174377892B4364CFA2066B85'
@@ -3672,15 +3579,13 @@ def _jz_safecode():
     except Exception:
         return 'SKULPT-JZ-FALLBACK-SAFECODE-000'
 
-JZ_SAFECODE = _jz_safecode()                        # 业务参数 AES-ECB key
+JZ_SAFECODE = _jz_safecode()                        
 JZ_TTL_OK = 600
 JZ_TTL_MISS = 180
 JZ_TTL_RETRY = 150
 JZ_TIMEOUT = 20
 JZ_DEBUG = False
-# ★ 可播性守卫：橘汁的「自建」线路部分片源给的是加密 token（newxfyun/pylg，
-#   只能由橘汁 APP 内置私有 SDK 解链，服务器换链接口只回显原文，普通壳播不了）。
-#   True = 只挂能换出直链的片（推荐）；False = 无条件挂载（部分片点开可能黑屏）。
+
 JZ_STRICT_PLAYABLE = True
 
 _jz_lock = _ht_threading.Lock()
@@ -3692,7 +3597,7 @@ _jz_pool = ThreadPoolExecutor(1)
 
 def _jz_say(*parts):
     if JZ_DEBUG:
-        print('影探4K·橘汁：%s' % ' '.join(str(p) for p in parts))
+        print('小影4K·橘汁：%s' % ' '.join(str(p) for p in parts))
 
 
 def _jz_rnd(k):
@@ -3778,7 +3683,7 @@ def _jz_hdr():
 
 
 def _jz_secure_map(param):
-    """proto/v5 载荷：单层 AES(JZ_SAFECODE) 加密 map+时间戳。"""
+
     ts = int(time.time() * 1000)
     rnd = _jz_rnd(16)
     b64 = base64.b64encode(AES.new(JZ_SAFECODE.encode(), AES.MODE_ECB).encrypt(
@@ -3852,7 +3757,7 @@ def _jz_search(name):
 
 
 def _jz_detail_eps(mid):
-    """返回 [(线路显示名, [集数标识...])]，只保留 src_cn 含「自建」的线路。"""
+
     data = _jz_post('/api/proto/v5/drama/getDetail', 'id=' + str(mid))
     f = _ht_pb_parse(data)
     groups = {}
@@ -3883,8 +3788,7 @@ def _jz_detail_eps(mid):
 
 
 def _jz_line_playable(eps):
-    """检查线路首集能否经本源换链出直链。橘汁的 newxfyun/pylg 特殊 source
-    由 APP 内私有 SDK 解链，换不出直链的线路挂上去也播不了。"""
+
     if not eps:
         return False
     try:
@@ -3929,7 +3833,7 @@ def _jz_lookup(name, year):
     top = cands[:4]
 
     def _cand_work(tier_i_mid):
-        """单个候选：详情 + 守卫（并行跑，结果按原顺序取首个命中的）。"""
+
         try:
             lines = _jz_detail_eps(tier_i_mid[2])
         except Exception:
@@ -3999,7 +3903,7 @@ def _jz_attach(vod):
 
 
 def _jz_play(token):
-    """橘汁集码 → (播放地址, 播放头)。token 为明文直链或 b64 json。"""
+
     headers = {'User-Agent': JZ_UA}
     if token.startswith('http') and _ht_is_video(token):
         return token, headers
@@ -4017,26 +3921,18 @@ def _jz_play(token):
     return got, headers
 
 
-# ============================================================================
-# 【追加块 · 小苹果 真蓝光4K 线路】（2026-12-02，从 小苹果影视.py 移植，spider.jar Xpg 协议）
-#   线路：真蓝光4K（55App 同族协议：protobuf + AES/RSA 签名 + videoUsableUrl 换直链+下发播放头）
-#   域名：内置 http://122.228.193.199:30399（jar 内置值），变了可用 init(extend) 传
-#         {"xiaopingguo_host": "http://新域名:端口"} 覆盖，或配置地址自动跟随
-#   详情页：按片名(+年份核对)在小苹果找同一部片，只挂「真蓝光4K」线路
-#   播放  ：小苹果@ 开头的集数标识 → /api/proto/v5/videoUsableUrl 换直链（下发播放头原样透传）
-#   备注  ：zone 动态密钥握手因服务端 RSA 轮换必失败，但业务接口不依赖它，直接跳过
-# ============================================================================
+# 【追加块 · 小苹果 真蓝光4K 线路】
 PG_CONFIG_URLS = ('https://xpgandroid03-1372779881.cos.ap-beijing.myqcloud.com/app_xpg_android.txt',)
 PG_HOST_DEFAULT = 'http://122.228.193.199:30399'
-PG_HOST_FIXED = ''                        # extend 传 xiaopingguo_host 时覆盖
-PG_COMMON_KEY = 'ed5fdsgucxumegqa'        # 设备信息 AES-CBC key(=iv)，与河豚同族
+PG_HOST_FIXED = ''                        
+PG_COMMON_KEY = 'ed5fdsgucxumegqa'        
 PG_PUBKEY = ('MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCduNEnfxGaLuQRk5ABzXHhPV43zi00sCHjLo8BYc+Wi6xXm2b4v0i28Sq4WlNCKhseft9fz8kO/qLr6/022o1RcuOU7e4GFL3U9WnNODwRBYSYWd+K8nqpI/tAUDmZEBGRWqjrc7x6aMl3A+xpnWkLbPCLsuhbuuUE3tv09oeOpwIDAQAB')
-PG_SAFE_CODE = 'S0VNDTJHOFHHCNMRAW5IV2TOS2PBPQ=='    # 业务参数 AES-256-ECB key
-PG_DATA_IV = 'OC1A06E197EF10CF3F6058CA7A803B5E'      # sig2/sig3 AES-ECB key
+PG_SAFE_CODE = 'S0VNDTJHOFHHCNMRAW5IV2TOS2PBPQ=='    
+PG_DATA_IV = 'OC1A06E197EF10CF3F6058CA7A803B5E'      
 PG_PKG = 'com.juechufsh.android.xpg1'
 PG_VERSION = '1.0.0.3'
 PG_TOKEN = '小苹果@'
-PG_LINE_PREFIX = '真蓝光4k'               # 只挂该前缀线路（小写匹配）
+PG_LINE_PREFIX = '真蓝光4k'               
 PG_TTL_OK = 600
 PG_TTL_MISS = 120
 PG_TTL_RETRY = 120
@@ -4055,8 +3951,7 @@ def _pg_say(*parts):
 
 
 def _pg_device_json(uid):
-    """小苹果设备指纹 JSON。注意：与 jar 一致，末尾不闭合 '}'，
-    由后面拼接的 sig 字段统一闭合（这是该 app 与河豚的实现差异点）。"""
+
     u = uid.upper()
     return ('{"country":"CN","vName":"' + PG_VERSION + '","cpuId":"MT6893Z%2FCZA","young":0,'
             '"facturer":"Xiaomi","pkg":"' + PG_PKG + '","uuid":"' + u + '","resolution":"1080x2272",'
@@ -4135,9 +4030,7 @@ def _pg_warm():
 
 
 def _pg_ready():
-    """惰性初始化：只保证 host 就绪。小苹果业务接口不校验 zone 动态密钥，无需握手。
-    预热线程可能处于「ready 已置位但 host 尚未拿到」的窗口期，这里强制重走解析
-    （最多兜底到内置默认域名），避免主线程拿空 host 发请求。"""
+
     if not _pg_state['host']:
         with _pg_lock:
             if not _pg_state['host']:
@@ -4166,7 +4059,7 @@ def _pg_search(name):
 
 
 def _pg_detail_eps(mid):
-    """返回 [(线路显示名, [集数标识...])]，只保留「真蓝光4K」开头的线路。"""
+
     raw = _pg_post('/api/proto/v5/drama/getDetail', _pg_secure_body({'id': str(mid)}))
     f = _ht_pb_parse(_ht_api_data(raw))
     groups = {}
@@ -4275,7 +4168,7 @@ def _pg_attach(vod):
 
 
 def _pg_play(token):
-    """小苹果集数标识 → (播放地址, 播放头)。token 为 b64 json 或明文直链。"""
+
     if token.startswith('http') and _ht_is_video(token):
         return token, {}
     params = json.loads(base64.b64decode(token).decode('utf-8'))
@@ -4291,22 +4184,16 @@ def _pg_play(token):
 
 
 # 【追加块 · 风驰解析（腾讯/芒果/爱奇艺/优酷/B站）】—— 自动抓取解析 key
-#   原理：风驰4K app 启动时请求 http://fc4k.fc8001.top/api.php?act=ini&app=10000，
-#         返回 hex 编码的 RC4 密文；密钥 = API 域名(fc4k.fc8001.top)。
-#         解密得到 JSON，其中 msg.analysis[].url 就是解析接口地址
-#         （形如 http://jiexi.fc8001.top/<key>.php?url=，key 约 7 天一换）。
-#   本模块每次调用自动拉取并缓存解析地址，站方换 key 后自动跟随，无需手改。
-#   内置一个当前有效 key 作兜底：拉取失败/断网时仍能播。
-# ============================================================================
+
 FC_INI_URL = 'http://fc4k.fc8001.top/api.php?act=ini&app=10000'
-FC_API_DOMAIN = 'fc4k.fc8001.top'       # RC4 密钥 = 该域名（与原 app 解密逻辑一致）
-FC_FALLBACK = ''  # 兜底 key（会随自动抓取更新）
-FC_TTL = 6 * 3600                       # 解析地址缓存 6 小时（远小于 7 天换 key 周期）
+FC_API_DOMAIN = 'fc4k.fc8001.top'       
+FC_FALLBACK = ''  
+FC_TTL = 6 * 3600                       
 FC_TIMEOUT = 10
 _fc_lock = threading.Lock()
 _fc_state = {'api': '', 'at': 0.0}
 
-# 需要走风驰解析的线路域名（来源：配置 ext.flag = qq/腾讯/qiyi/爱奇艺/youku/优酷/mgtv/芒果/bilibili）
+
 def _fc_need(url):
     u = str(url or '').lower()
     return any(h in u for h in ('v.qq.com', 'qq.com/x/cover', 'mgtv.com',
@@ -4314,7 +4201,7 @@ def _fc_need(url):
 
 
 def _fc_rc4(key, data):
-    """标准 RC4（与风驰4K androidx.base.vc 解密一致）"""
+
     S = list(range(256)); j = 0
     for i in range(256):
         j = (j + S[i] + key[i % len(key)]) & 255
@@ -4328,7 +4215,7 @@ def _fc_rc4(key, data):
 
 
 def fc_get_api(force=False):
-    """自动抓取风驰解析地址（跟随 7 天换 key）。返回解析 URL。"""
+
     now = time.time()
     with _fc_lock:
         if not force and _fc_state['api'] and now - _fc_state['at'] < FC_TTL:
@@ -4360,7 +4247,7 @@ def fc_get_api(force=False):
 
 
 def fc_parse(url):
-    """用风驰解析把腾讯/芒果等页面地址换成直链。成功返回 url，失败 ''。"""
+
     api = fc_get_api()
     if not api:
         return ''
@@ -4379,14 +4266,7 @@ def fc_parse(url):
 
 
 
-# ============================================================================
-# 【追加块 · 电影猎手三条 4K 线路】（从 影探完整版.py 移植，适配爱优腾芒哔架构）
-#   线路：尊享4k / 4K-官方线路C / 4K-MJ（55App 协议：RC4 配置引导 + RSA/HMAC 签名 + parse_url 换直链）
-#   详情页：按片名(+年份核对)在电影猎手找同一部片，命中白名单线路就挂到该片
-#   挂载  ：作为第 9 家 provider 注册进 _ATTACH_PROVIDERS（返回 [(线路名, 集串)]）
-#   播放  ：线路标识以 dyls@ 开头 → /v1/movie_addr/parse_url 换直链（Lavf UA）；
-#           取不到 → 回落到同一集五平台页面地址，交风驰解析/壳内置解析
-# ============================================================================
+# 【 电影猎手三条 4K 线路】
 import hashlib as _dyls_hashlib
 import hmac as _dyls_hmac
 import random as _dyls_random
@@ -4420,7 +4300,7 @@ DYLS_HEADERS = {
     'X-App-Lang': 'zh_CN',
     'Connection': 'keep-alive',
 }
-DYLS_LINES = ('尊享4k', '4k-官方线路c', '4k-mj')   # 白名单（小写匹配）
+DYLS_LINES = ('尊享4k', '4k-官方线路c', '4k-mj')   
 DYLS_TOKEN = 'dyls@'
 DYLS_PLAY_UA = 'Lavf/58.29.100'
 DYLS_DEBUG = False
@@ -4431,7 +4311,7 @@ DYLS_TIMEOUT = 8
 
 _dyls_lock = threading.Lock()
 _dyls_state = {'host': '', 'ready': False}
-_dyls_cache = {}                  # 片名键 -> ((labels, blocks) 或 None, 过期时间)
+_dyls_cache = {}                  
 _dyls_pool = ThreadPoolExecutor(1)
 
 
@@ -4480,7 +4360,7 @@ def _dyls_i2b(n, length):
 
 
 def _dyls_rsa_encrypt(data):
-    """RSA2048 PKCS1 v1.5 分段加密 -> urlsafe base64 无 padding（纯 Python）"""
+
     n = int(DYLS_RSA_N_HEX, 16)
     k = (n.bit_length() + 7) // 8
     chunk = k - 11
@@ -4498,7 +4378,7 @@ def _dyls_rsa_encrypt(data):
 
 
 def _dyls_sign(params):
-    """55App 请求签名：业务参数 JSON -> RSA(pack) + HMAC-MD5(signature)"""
+
     p = {}
     for k, v in (params or {}).items():
         if v is not None and k not in ('timestamp', 'sign'):
@@ -4562,8 +4442,7 @@ def _dyls_api(path, params=None):
 
 
 def _dyls_lookup(name, year):
-    """在电影猎手找同一部片并取出白名单线路。返回 (state, got)：
-    got = ([线路名...], [剧集串...]) 或 None。"""
+
     try:
         j = _dyls_api('/v1/movie/search', {'keyword': name, 'page': 1, 'pageSize': 20})
         cards = ((j.get('data') or {}).get('list')) or []
@@ -4654,9 +4533,7 @@ def _dyls_dec(value):
 
 
 def _dyls_tokenized(block, old_url, vid):
-    """把电影猎手剧集串改写成 dyls@ 令牌。
-    令牌 = dyls@<mid>@<code>@<eid>@<purl>@<同集五平台页面地址>@<片名键>@<第几集>（字段 _dyls_enc 编码）
-    同集页面地址存进令牌里，取不到直链时回落到它，交风驰/壳内置解析。"""
+
     table = []
     for line in old_url.split('$$$'):
         table.append([e.split('$', 1)[1] if '$' in e else '' for e in line.split('#')])
@@ -4668,7 +4545,7 @@ def _dyls_tokenized(block, old_url, vid):
             continue
         seg = entry[sep + 1:].split('@@')
         if len(seg) != 4:
-            out.append(entry)          # 已是直链的集数原样保留
+            out.append(entry)          
             continue
         fb = first[i] if i < len(first) and first[i] else (first[0] if first and first[0] else '')
         out.append('%s$%s%s@%s@%s@%s@%s@%s@%d' % (
@@ -4679,7 +4556,7 @@ def _dyls_tokenized(block, old_url, vid):
 
 
 def _dyls_attach(vod):
-    """作为第 9 家 provider：只读 vod，返回 [(线路名, 集串)]，由 _attach_all 统一合并。"""
+
     name = text(vod.get('vod_name'))
     if not name:
         return None
@@ -4707,7 +4584,7 @@ def _dyls_attach(vod):
 
 
 def _dyls_play(tail):
-    """dyls@ 令牌 → parse_url 换直链；取不到回落到同集五平台页面地址。"""
+
     mid = code = eid = purl = fb = vid = ''
     idx = 0
     try:
@@ -4721,7 +4598,7 @@ def _dyls_play(tail):
         _dyls_say('标识解不开', e)
     url = ''
     if purl.startswith('http'):
-        url = purl                 # 直链集数直接播
+        url = purl                 
     elif mid and code and eid and purl:
         try:
             j = _dyls_api('/v1/movie_addr/parse_url', {
@@ -4732,7 +4609,7 @@ def _dyls_play(tail):
             _dyls_say('取流出错', e)
     if url:
         return {'parse': 0, 'url': url, 'header': {'User-Agent': DYLS_PLAY_UA}}
-    # 回落：同一集五平台页面地址，交风驰/壳内解析
+
     if fb and fb.startswith(('http://', 'https://')):
         if _fc_need(fb):
             got = fc_parse(fb)
@@ -4742,10 +4619,7 @@ def _dyls_play(tail):
     return {'parse': 0, 'url': '', 'header': {'User-Agent': ANDROID_UA}}
 
 
-# ============================================================================
-# 【外挂线路并行挂载】9 家外挂各自要搜索/详情/可播性探测多个网络请求，
-# 串行累加可到十几秒，这里并行取线、统一合并，详情页/播放页秒开。
-# ============================================================================
+# 【外挂线路并行挂载】
 _ATTACH_PROVIDERS = (_ht_attach, _sz_attach, _dd_attach, _kav_attach,
                      _kj_attach, _hy_attach, _jz_attach, _pg_attach, _dyls_attach)
 
@@ -4753,19 +4627,17 @@ _attach_pool = ThreadPoolExecutor(8)
 
 
 def _attach_run(fn, vod):
-    """单个外挂取线（attach 现在只读 vod、返回 [(线路名, 集串)]，不写 vod）。"""
+
     try:
         return fn(vod) or []
     except Exception:
         return []
 
 
-ATTACH_WAIT = 8   # 外挂挂载总时限(秒)：超时未完成的外挂跳过(后台继续写缓存)，避免详情页干等最慢一家
+ATTACH_WAIT = 8   
 
 def _attach_all(vod, pool=None):
-    """并行跑 9 家外挂取线 → 统一合并进 vod → 改名/排序/删线。
-    带总时限：超时未完成的外挂本轮跳过（其缓存已在后台写入，下次进入即全）。
-    pool: 指定挂载线程池；用户点击用 _attach_pool，后台预热用独立池，避免互相抢线程。"""
+
     pool = pool or _attach_pool
     try:
         futs = [pool.submit(_attach_run, fn, vod) for fn in _ATTACH_PROVIDERS]
@@ -4794,7 +4666,7 @@ def _attach_all(vod, pool=None):
         for label, play in got:
             if label in seen:
                 seen[label] += 1
-                label = '%s·%d' % (label, seen[label])   # 与已有线路重名时自动加序号
+                label = '%s·%d' % (label, seen[label])   
             else:
                 seen[label] = 1
             pairs.append((label, play))
@@ -4802,41 +4674,38 @@ def _attach_all(vod, pool=None):
         vod['vod_play_from'] = '$$$'.join(p[0] for p in pairs)
         vod['vod_play_url'] = '$$$'.join(p[1] for p in pairs)
     try:
-        _reorder_lines(vod)   # LINE_RENAME 改名 / LINE_ORDER 排序 / LINE_DROP 删线
+        _reorder_lines(vod)   
     except Exception:
         pass
-    # 动态测速排序改为「后台异步」：首次进详情页不再同步等待首包探测，
-    # 直接返回静态顺序实现秒开；测完把顺序写回缓存，下次进入即按速度排序。
+
     try:
         _speed_apply_async(vod)
     except Exception:
         pass
-    # 山楂4K全集直链预热：后台把该片所有山楂集的直链取好写缓存，
-    # 用户点任意一集都命中缓存秒开（独立于测速，不受 SPEED_SORT 开关影响）。
+
     try:
         _sz_prewarm_async(vod)
     except Exception:
         pass
 
 
-# ---- 详情页结果缓存：同一影片 10 分钟内再次进入直接返回（含已排好的线路） ----
+# ---- 详情页结果缓存 ----
 _DETAIL_TTL = 600
-_play_cache = {}            # 播放直链缓存: key -> (res, 过期时间戳)
-_PLAY_TTL = 1800            # 直链缓存 30 分钟（换链结果在此期间复用）
-_detail_cache = {}          # vid -> (res深拷贝, 过期时间戳)
+_play_cache = {}            
+_PLAY_TTL = 1800            
+_detail_cache = {}          
 _detail_lock = threading.RLock()
 _speed_bg_pool = ThreadPoolExecutor(8)
 
-# ---- 列表预取：浏览列表/搜索/首页时后台提前把前几部影片详情挂载好写进缓存，
-#      用户点进去时命中缓存直接秒开（把挂载等待藏在浏览列表的时间里）----
-_WARM_N = 20         # 每个列表预取的影片数（预热走独立线程池，不抢用户点击的挂载池）
+
+_WARM_N = 20         
 _warm_pool = ThreadPoolExecutor(4)
-_warm_attach_pool = ThreadPoolExecutor(7)   # 预热专用外挂挂载池：与用户点击的 _attach_pool 隔离
-_warming = set()     # 正在预取/已预取的 vid，防止重复提交
+_warm_attach_pool = ThreadPoolExecutor(7)   
+_warming = set()     
 
 
 def _detail_get(vid):
-    """命中缓存返回深拷贝的 res，否则 None。"""
+
     with _detail_lock:
         ent = _detail_cache.get(vid)
         if ent and ent[1] > time.time():
@@ -4860,7 +4729,7 @@ def _warm_details(spider, vids):
             vid = str(v.get('vod_id') or '') if isinstance(v, dict) else str(v)
             if not vid or n >= _WARM_N:
                 continue
-            if '__' not in vid:      # 非本源片 id（如 木偶@...），跳过预热
+            if '__' not in vid:      
                 continue
             with _detail_lock:
                 if vid in _warming or _detail_get(vid):
@@ -4869,7 +4738,7 @@ def _warm_details(spider, vids):
             n += 1
             def job(x=vid):
                 try:
-                    res = spider._detail(x, pool=_warm_attach_pool)   # 预热用独立挂载池，不抢用户点击的资源
+                    res = spider._detail(x, pool=_warm_attach_pool)   
                     if res and res.get('vod_name'):
                         _detail_put(x, res)
                 except Exception:
@@ -5636,11 +5505,8 @@ _MUOU_BLOB = (
     "aQTxo0KXCttltxjufgj4S9oz7/eyuljwFP5HQ5+aAM/+BSKc3+Y="
 )
 
-# ============================================================================
-# 【木偶分类】整体移植自 网盘搜索.py（22 站网盘聚合源），以隔离命名空间加载，
-#   避免与本源符号冲突。推荐目录里的「木偶」分类直达 木偶站网盘资源：
-#   苹果CMS 列表/详情 + UC/夸克/小飞机/蓝奏/移动云盘 免登直链播放。
-# ============================================================================
+
+# 【木偶分类】
 _MUOU_NS = None
 _MUOU_SP = None
 _muou_lock = threading.Lock()
@@ -5662,7 +5528,7 @@ def _muou_ns_load():
 
 
 def _muou():
-    """惰性初始化木偶源 Spider（含 UC/夸克等免登引擎）。"""
+
     global _MUOU_SP
     with _muou_lock:
         if _MUOU_SP is None:
@@ -5673,7 +5539,7 @@ def _muou():
 
 
 def _muou_filters():
-    """木偶分类筛选行（与网盘搜索.py 聚合模式一致 + 仅UC/夸克免登开关）。"""
+
     f = _muou_ns_load().FILTERS_WEBSHARE
     rows = [{"key": "cateId", "name": "分类", "value": f["cateId"]},
             {"key": "by", "name": "排序", "value": f["by"]},
@@ -5717,7 +5583,7 @@ class Spider(_BaseSpider):
                 cached = self._cate("recommend", {}, 1)
                 self._home_cache = (time.time(), cached)
             out["list"] = [_card(x) for x in cached]
-            # 预热：进首页即后台预热当前页影片（独立线程池，不阻塞返回）
+
             _warm_details(self, out["list"])
         except Exception as e:
             _log("home", e)
@@ -5730,7 +5596,7 @@ class Spider(_BaseSpider):
     # ---------- 分类 ----------
     def categoryContent(self, tid, pg=1, filter=False, extend=None):
         tid = str(tid or "movie").strip()
-        # 木偶分类：委托给网盘搜索（木偶站 · 苹果CMS 网盘资源，UC/夸克免登直链）
+
         if tid in ("muou", "木偶"):
             try:
                 try:
@@ -5754,7 +5620,7 @@ class Spider(_BaseSpider):
         try:
             items = self._cate(tid, fl, pg)
             cards = [_card(x) for x in items]
-            # 预热：进分类页即后台预热当前页影片（独立线程池，不阻塞返回）
+
             _warm_details(self, cards)
             return {"list": cards, "page": pg,
                     "pagecount": pg + 1, "limit": 20, "total": pg * 20}
@@ -5790,7 +5656,7 @@ class Spider(_BaseSpider):
         return _merge_results(all_items)
 
     def _batch(self, reqs):
-        """并发请求：reqs = [(url, headers, data, json_body, method), ...]，返回 html 列表。"""
+
         results = [""] * len(reqs)
         if not reqs:
             return results
@@ -5855,11 +5721,11 @@ class Spider(_BaseSpider):
         return (platform, (url, {"User-Agent": PC_UA, "Referer": "https://www.bilibili.com"}, None, False, "GET"))
 
     def _cate_task_yk(self, chan, fl, pg):
-        """优酷分类：先 cf() 拿 session，再取列表。失败时用搜索兜底。"""
+
         if not hasattr(self, "_yk_typeid"):
             self._yk_typeid = {}
         params = {"type": chan}
-        # 继承筛选（extend 里的 key 已 process_key）
+
         for k in ("iarea", "iyear", "itype", "genre", "version"):
             v = fl.get(k)
             if v and str(v) not in ("-1", "", "NON"):
@@ -5887,14 +5753,14 @@ class Spider(_BaseSpider):
                 return out
         except Exception as e:
             _log("yk cate", e)
-        # 兜底：分类接口在设备端常被风控，改用搜索频道关键词
+
         return self._yk_search_fallback(chan, pg)
 
     def _yk_search_fallback(self, chan, pg):
-        """优酷分类兜底：用搜索接口按频道关键词取结果。"""
+
         kw = YK_FALLBACK_KW.get(chan, "")
         if not kw:
-            # 中文频道名无法映射时，尝试直接用频道名
+
             kw = str(chan)
         if not kw:
             return []
@@ -6008,7 +5874,7 @@ class Spider(_BaseSpider):
         try:
             items = self._search(key)
             cards = [_card(x) for x in items]
-            # 预热：搜索结果页即后台预热前若干部影片（独立线程池，不阻塞返回）
+
             _warm_details(self, cards)
             return {"list": cards}
         except Exception as e:
@@ -6221,7 +6087,7 @@ class Spider(_BaseSpider):
         return ("https://app.bilibili.com/x/v2/search/type?" + enc + "&sign=" + sg,
                 {"User-Agent": PC_UA, "Referer": "https://www.bilibili.com"}, None, False, "GET")
 
-    # ---------- 详情（影探同款秒进：缓存命中直接返回 → 预热中短暂等待 → 自己构建写缓存） ----------
+    # ---------- 详情（缓存命中直接返回 → 预热中短暂等待 → 自己构建写缓存） ----------
     def detailContent(self, ids):
         if isinstance(ids, str):
             arr = [ids]
@@ -6232,7 +6098,7 @@ class Spider(_BaseSpider):
         out = []
         for id_ in arr[:1]:
             vid = str(id_)
-            # 木偶分类详情：委托给网盘搜索（网盘链接提取 + UC/夸克免登展开）
+
             if vid.startswith("木偶@") or vid.startswith("muou@"):
                 try:
                     out.append(_muou().detailContent([vid])["list"][0])
@@ -6240,12 +6106,12 @@ class Spider(_BaseSpider):
                     _log("muou detail", e)
                     out.append({"vod_id": vid, "vod_name": "", "vod_play_from": "", "vod_play_url": "", "vod_remarks": "木偶详情解析失败:" + str(e)[:40]})
                 continue
-            # 1) 缓存命中：直接返回（含预热已完成的结果），秒开
+
             hit = _detail_get(vid)
             if hit:
                 out.append(hit)
                 continue
-            # 2) 该影片正在后台预热：短暂等待其写缓存，避免重复挂载、和预热任务抢线程池
+
             with _detail_lock:
                 warming = vid in _warming
             if warming:
@@ -6258,10 +6124,10 @@ class Spider(_BaseSpider):
                         break
                     with _detail_lock:
                         if vid not in _warming:
-                            break   # 预热已结束；成功会写缓存，失败则跳出自己构建
+                            break   
                 if hit:
                     continue
-            # 3) 未预热/预热超时：自己构建并写缓存
+
             try:
                 info = self._detail(vid)
                 if info and info.get("vod_name"):
@@ -6281,8 +6147,7 @@ class Spider(_BaseSpider):
         return "", sid
 
     def _detail(self, sid, pool=None):
-        """纯构建详情（拉取 + 外挂挂载 + 改名排序），不含缓存/等待逻辑。
-        pool: 外挂挂载线程池；预热时传独立池，避免和用户点击抢线程。"""
+
         pf, vid = self._split_id(sid)
         d = []
         info = {"vod_id": sid, "vod_name": "", "vod_pic": "", "vod_content": "",
@@ -6295,8 +6160,7 @@ class Spider(_BaseSpider):
             info, d = method(vid, info)
         info["vod_play_from"] = _play_from(pf)
         info["vod_play_url"] = "#".join("%s$%s" % (t, u) for t, u in d if u)
-        # ---- 并行挂载 9 家外挂 4K 线路（河豚/山楂/多多/4KAV/看剧/华谊/橘汁/小苹果/电影猎手）----
-        #   按片名+年份去各家搜索同片，命中后把线路并入 vod_play_from/vod_play_url（$$$ 分隔）
+
         try:
             _attach_all(info, pool=pool)
         except Exception as e:
@@ -6354,7 +6218,7 @@ class Spider(_BaseSpider):
             pass
         detail_html = ""
         if not eps:
-            # vid 可能是专辑 ID，从专辑页找视频 ID
+
             try:
                 ah = self.http.get("https://www.mgtv.com/b/" + vid + "/", {"User-Agent": PC_UA, "Referer": "https://www.mgtv.com"})
                 m = re.search(r"/b/\d+/(\d+)\.html", ah)
@@ -6373,7 +6237,7 @@ class Spider(_BaseSpider):
                 eps += ((j.get("data") or {}).get("list") or [])
             except Exception:
                 break
-        # 详情标题/图片/元数据（PC 页面才有完整 NUXT 元数据）
+
         pc_h = {"User-Agent": PC_UA, "Referer": "https://www.mgtv.com"}
         if eps:
             try:
@@ -6383,7 +6247,7 @@ class Spider(_BaseSpider):
                 if ourl:
                     detail_html = self.http.get(ourl, pc_h)
                     if "__NUXT__" not in detail_html:
-                        # 尝试用剧集 video_id 拼 PC 专辑页
+
                         vid0 = eps[0].get("video_id") or ""
                         sm = re.search(r"/b/(\d+)/", ourl)
                         if sm and vid0:
@@ -6397,7 +6261,7 @@ class Spider(_BaseSpider):
             m = re.search(r"<title>([^<]+)</title>", detail_html)
             if m:
                 t = m.group(1)
-                # 去掉"第N集"、频道后缀（如 -电影-最新高清视频-芒果TV）
+
                 t = re.sub(r"\s*第\d+集.*$", "", t)
                 t = re.sub(r"\s*[-_]\s*(电影|电视剧|综艺|动漫|纪录片|少儿)[-_].*$", "", t)
                 t = re.sub(r"\s*[-_]\s*(最新高清视频|高清完整版|在线观看|芒果TV|湖南卫视).*$", "", t)
@@ -6424,7 +6288,7 @@ class Spider(_BaseSpider):
                     if kd:
                         types = kd.group(1).replace("\\u002F", "/").replace("\\/", "/")
                         info["type_name"] = types
-                    # 演员：从 |数字ID,名字,类型| 标签里提取中文人名（type=1 为主演）
+
                     actors = []
                     for m1 in re.finditer(r"\|(\d+),([^|,]{2,20}),(\d+)\|", nuxt):
                         name, tp = m1.group(2).strip(), m1.group(3)
@@ -6432,14 +6296,14 @@ class Spider(_BaseSpider):
                             actors.append(name)
                     if actors:
                         info["vod_actor"] = ",".join(actors[:12])
-                    # 简介：NUXT 里中文长句（20~300字，含中文，排除推广语/标题堆砌）
+
                     best = ""
                     for s in re.findall(r'"([^"\\]{20,300})"', nuxt):
                         if not re.search(r"[\u4e00-\u9fff]", s):
                             continue
                         if any(k in s for k in ("我在@", "芒果TV 看", "http", "\\u", "|", "\\\\")):
                             continue
-                        # 简介通常是最像剧情描述的中文段落（标点较多、无集数短语）
+
                         if "第" in s and "集" in s and len(s) < 40:
                             continue
                         if len(s) > len(best):
@@ -6448,7 +6312,7 @@ class Spider(_BaseSpider):
                         info["vod_content"] = best.replace("\\u002F", "/").replace('\\"', '"')
             except Exception:
                 pass
-            # JSON-LD 兜底：keywords 里常含演员名
+
             if not info.get("vod_actor"):
                 try:
                     m2 = re.search(r'application/ld\+json[^>]*>(\[.*?\])</script>', detail_html, 16)
@@ -6571,8 +6435,7 @@ class Spider(_BaseSpider):
         return info, d
 
     def _detail_youku(self, vid, info):
-        """优酷详情：v_getvideo_info 拿 vid -> mtop 网关拿剧集（含分页）。"""
-        # 1) 基础信息
+
         try:
             txt = self.http.get(YK_VINFO + "/v_getvideo_info/?showId=" + vid,
                                 {"User-Agent": YK_UA, "Referer": YK_HOST + "/"}, timeout=TIMEOUT)
@@ -6587,7 +6450,7 @@ class Spider(_BaseSpider):
                 info["vod_content"] = v.get("showdesc") or ""
                 real_vid = v.get("vid") or ""
             else:
-                # 风控页（如 bixi.alicdn.com/punish），无法继续
+
                 _log("yk vinfo blocked")
                 return info, []
         except Exception as e:
@@ -6595,7 +6458,7 @@ class Spider(_BaseSpider):
             return info, []
         if not real_vid:
             return info, []
-        # 2) 剧集列表（mtop 网关）
+
         params = {"biz": "new_detail_web2", "videoId": real_vid, "scene": "web_page",
                   "componentVersion": "3", "ip": "", "debug": 0, "utdid": YK_UTDID,
                   "userId": 0, "platform": "pc", "nextSession": "", "gray": 0,
@@ -6665,13 +6528,13 @@ class Spider(_BaseSpider):
         raw = str(raw or "")
         tail = raw.split("$", 1)[1] if "$" in raw else raw
 
-        # ---- 外挂线路 token 分发：各家 @ 前缀 → 各自换直链 ----
+
         try:
             if tail.startswith(PG_TOKEN):
                 url, headers = _pg_play(tail[len(PG_TOKEN):])
                 if url:
                     if not _ht_is_video(url):
-                        # 网页型地址（万一出现）：先试风驰解析，失败交壳子嗅探
+
                         if _fc_need(url):
                             got = fc_parse(url)
                             if got:
@@ -6702,7 +6565,7 @@ class Spider(_BaseSpider):
                 url, headers = _hy_play(tail[len(HY_TOKEN):])
                 if url:
                     if not _ht_is_video(url):
-                        # 网页型地址（腾讯/芒果等）：先试风驰解析，失败交壳子嗅探
+
                         if _fc_need(url):
                             got = fc_parse(url)
                             if got:
@@ -6729,7 +6592,7 @@ class Spider(_BaseSpider):
             _log("plug play", e)
             return {"parse": 0, "playUrl": "", "url": "", "msg": "外挂线路取流异常，请切换其他线路"}
 
-        # ---- 木偶分类播放：UC无限/夸克Q~/小飞机F~/蓝奏L~/移动Y~ 免登直链，委托网盘搜索 ----
+
         if tail.startswith(("Q~", "F~", "L~", "Y~")) or (
                 "+" in tail and "@" not in tail and not tail.startswith(("http://", "https://"))):
             try:
@@ -6738,19 +6601,19 @@ class Spider(_BaseSpider):
                 _log("muou play", e)
                 return {"parse": 0, "playUrl": "", "url": "", "msg": "木偶线路取流异常，请重试或换集"}
 
-        # ---- 爱优腾芒哔五平台解析：照搬影探 · 风驰4K 自动抓取解析（key 7天一换自动跟随）----
+
         play_url = tail
         is_plain_url = play_url.startswith(("http://", "https://"))
-        # 腾讯/芒果/爱奇艺/优酷/B站 页面地址 → 风驰解析直链（key 自动抓取）
+
         if is_plain_url and _fc_need(play_url):
             got = fc_parse(play_url)
             if got:
                 return {"parse": 0, "playUrl": "", "url": got,
                         "header": {"User-Agent": "Mozilla/5.0"}}
-            # 风驰失败：回退壳内置解析
+
             return {"parse": 1, "playUrl": "", "url": play_url,
                     "header": {"User-Agent": ANDROID_UA}}
-        # 非明文 URL 等其他情况：回退壳内置解析
+
         return {"parse": 1, "playUrl": "", "url": play_url,
                 "header": {"User-Agent": ANDROID_UA}}
 
